@@ -1,0 +1,202 @@
+import Post from "../models/Post.js";
+import User from "../models/User.js";
+import Wallet from "../models/Wallet.js";
+import Transaction from "../models/Transaction.js";
+import { getIO } from "../config/socket.js";
+import { logger } from "../utils/logger.js";
+
+const FREE_POSTS_PER_WINDOW = 5;
+const PAID_POST_COST = 10; // ₱10
+const CURRENCY = "PHP";
+
+const getWindowStart = () => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), 0, 0, 0);
+};
+
+// Helper: count posts in rolling 24-hour window
+const countRecentPosts = async (userId) => {
+  const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  return Post.countDocuments({ user: userId, createdAt: { $gte: twentyFourHoursAgo }, isDeleted: false });
+};
+
+// POST /api/posts
+export const createPost = async (req, res, next) => {
+  try {
+    const { content, mediaUrls = [] } = req.body;
+    const userId = req.user.id;
+
+    if (!content || content.trim().length === 0) {
+      return res.status(400).json({ success: false, message: "Content is required." });
+    }
+    if (content.length > 50) {
+      return res.status(400).json({ success: false, message: "Content cannot exceed 50 characters." });
+    }
+
+    const recentCount = await countRecentPosts(userId);
+    let isPaid = false;
+
+    if (recentCount >= FREE_POSTS_PER_WINDOW) {
+      // Paid post: require wallet balance
+      const wallet = await Wallet.findOne({ user: userId });
+      if (!wallet || wallet.balance < PAID_POST_COST) {
+        return res.status(402).json({
+          success: false,
+          message: `This post costs ₱${PAID_POST_COST}. Your wallet balance is insufficient.`,
+          code: "INSUFFICIENT_BALANCE",
+          required: PAID_POST_COST,
+          currency: CURRENCY,
+        });
+      }
+
+      // Debit wallet
+      wallet.balance -= PAID_POST_COST;
+      await wallet.save();
+
+      await Transaction.create({
+        user: userId,
+        wallet: wallet._id,
+        type: "boost_spend",
+        amount: PAID_POST_COST,
+        currency: CURRENCY,
+        status: "completed",
+        description: "Paid post beyond free daily limit",
+        metadata: { postCost: true },
+      });
+
+      isPaid = true;
+    }
+
+    const post = await Post.create({
+      user: userId,
+      content: content.trim(),
+      mediaUrls: Array.isArray(mediaUrls) ? mediaUrls.slice(0, 4) : [],
+      isPaid,
+    });
+
+    const populated = await Post.findById(post._id)
+      .populate("user", "username displayName avatar")
+      .lean();
+
+    // Emit socket event to followers
+    try {
+      const io = getIO();
+      io.emit("newPost", populated);
+    } catch (e) {
+      // Socket not critical
+    }
+
+    logger.info(`Post created: ${post._id} (paid=${isPaid})`);
+
+    return res.status(201).json({
+      success: true,
+      message: "Post created.",
+      post: populated,
+      isPaid,
+      cost: isPaid ? PAID_POST_COST : 0,
+      currency: isPaid ? CURRENCY : null,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// GET /api/posts
+export const getPosts = async (req, res, next) => {
+  try {
+    const { page = 1, limit = 20, following } = req.query;
+    const filter = { isDeleted: false };
+
+    let posts = Post.find(filter)
+      .sort({ createdAt: -1 })
+      .limit(parseInt(limit))
+      .skip((parseInt(page) - 1) * parseInt(limit))
+      .populate("user", "username displayName avatar");
+
+    const total = await Post.countDocuments(filter);
+    const data = await posts;
+
+    return res.json({ success: true, posts: data, page: parseInt(page), total, totalPages: Math.ceil(total / parseInt(limit)) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// GET /api/posts/:id
+export const getPostById = async (req, res, next) => {
+  try {
+    const post = await Post.findById(req.params.id)
+      .populate("user", "username displayName avatar")
+      .lean();
+    if (!post || post.isDeleted) {
+      return res.status(404).json({ success: false, message: "Post not found." });
+    }
+    return res.json({ success: true, post });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// PUT /api/posts/:id
+export const updatePost = async (req, res, next) => {
+  try {
+    const { content } = req.body;
+    const post = await Post.findById(req.params.id);
+    if (!post) {
+      return res.status(404).json({ success: false, message: "Post not found." });
+    }
+    if (post.user.toString() !== req.user.id) {
+      return res.status(403).json({ success: false, message: "Not authorized to edit this post." });
+    }
+    if (content) {
+      if (content.length > 50) {
+        return res.status(400).json({ success: false, message: "Content cannot exceed 50 characters." });
+      }
+      post.content = content.trim();
+    }
+    await post.save();
+    return res.json({ success: true, message: "Post updated.", post });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// DELETE /api/posts/:id
+export const deletePost = async (req, res, next) => {
+  try {
+    const post = await Post.findById(req.params.id);
+    if (!post) {
+      return res.status(404).json({ success: false, message: "Post not found." });
+    }
+    if (post.user.toString() !== req.user.id && req.user.role !== "admin") {
+      return res.status(403).json({ success: false, message: "Not authorized to delete this post." });
+    }
+    post.isDeleted = true;
+    await post.save();
+    return res.json({ success: true, message: "Post deleted." });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// GET /api/posts/cost-info
+export const getPostCostInfo = async (req, res, next) => {
+  try {
+    const userId = req.user.id;
+    const recentCount = await countRecentPosts(userId);
+    const freeRemaining = Math.max(0, FREE_POSTS_PER_WINDOW - recentCount);
+    const isPaid = recentCount >= FREE_POSTS_PER_WINDOW;
+
+    return res.json({
+      success: true,
+      freePostsPerWindow: FREE_POSTS_PER_WINDOW,
+      postsUsedInWindow: recentCount,
+      freeRemaining,
+      nextPostCost: isPaid ? PAID_POST_COST : 0,
+      currency: CURRENCY,
+      isPaid,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
