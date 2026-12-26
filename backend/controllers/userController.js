@@ -34,7 +34,7 @@ export const getProfile = async (req, res, next) => {
 // PUT /api/users/me
 export const updateProfile = async (req, res, next) => {
   try {
-    const allowed = ["displayName", "bio", "avatar", "country"];
+    const allowed = ["displayName", "username", "bio", "avatar", "country"];
     const updates = {};
     for (const key of allowed) {
       if (req.body[key] !== undefined) updates[key] = req.body[key];
@@ -47,6 +47,18 @@ export const updateProfile = async (req, res, next) => {
       updates.displayName = v;
     }
 
+    if (updates.username !== undefined) {
+      const v = String(updates.username).trim().toLowerCase();
+      if (!/^[a-z0-9_]{3,20}$/.test(v)) {
+        return res.status(400).json({ success: false, message: "Username must be 3-20 characters and contain only lowercase letters, numbers, or underscores." });
+      }
+      const existing = await User.findOne({ username: v, _id: { $ne: req.user.id } }).select("_id");
+      if (existing) {
+        return res.status(409).json({ success: false, message: "Username is already taken." });
+      }
+      updates.username = v;
+    }
+
     const user = await User.findByIdAndUpdate(req.user.id, updates, {
       new: true,
       runValidators: true,
@@ -56,8 +68,11 @@ export const updateProfile = async (req, res, next) => {
       return res.status(404).json({ success: false, message: "User not found." });
     }
 
-    return res.json({ success: true, message: "Profile updated.", user: user.toPublicJSON() });
+    return res.json({ success: true, message: "Profile updated.", user: await buildUserProfile(user) });
   } catch (err) {
+    if (err?.code === 11000 && err?.keyPattern?.username) {
+      return res.status(409).json({ success: false, message: "Username is already taken." });
+    }
     next(err);
   }
 };

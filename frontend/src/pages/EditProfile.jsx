@@ -8,6 +8,7 @@ const EditProfile = () => {
   const navigate = useNavigate();
   const [form, setForm] = useState({
     displayName: "",
+    username: "",
     bio: "",
     country: "",
     avatar: "",
@@ -21,9 +22,12 @@ const EditProfile = () => {
     if (!user) return;
     setForm({
       displayName: user.displayName || user.username || "",
+      username: user.username || "",
       bio: user.bio || "",
       country: user.country || "",
       avatar: user.avatar || "",
+      // Keep existing username stable until the user explicitly edits it.
+      usernameTouched: !!user.username,
     });
   }, [user]);
 
@@ -55,8 +59,14 @@ const EditProfile = () => {
     setSaving(true);
     setMessage("");
     const displayName = form.displayName.trim();
+    const username = form.username.trim().toLowerCase();
     if (!displayName || !/^[A-Za-z\s]+$/.test(displayName)) {
       setMessage("Display name must contain letters only.");
+      setSaving(false);
+      return;
+    }
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+      setMessage("Username must be 3-20 characters (lowercase letters, numbers, underscore).");
       setSaving(false);
       return;
     }
@@ -73,6 +83,7 @@ const EditProfile = () => {
 
       await updateProfile({
         displayName,
+        username,
         bio: form.bio,
         country: form.country,
         avatar: avatarUrl,
@@ -124,11 +135,32 @@ const EditProfile = () => {
             <input
               type="text"
               value={form.displayName}
-              onChange={(e) => setForm({ ...form, displayName: e.target.value.replace(/[^A-Za-z\s]/g, "") })}
+              onChange={(e) => {
+                const displayName = e.target.value.replace(/[^A-Za-z\s]/g, "");
+                setForm((p) => ({
+                  ...p,
+                  displayName,
+                  // Auto-suggest username from display name unless the user has manually customized it.
+                  username: p.usernameTouched ? p.username : displayName.toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_]/g, "").slice(0, 20),
+                }));
+              }}
               className="txt-input"
               placeholder="Your name"
               required
             />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-txt-black mb-1">Username</label>
+            <input
+              type="text"
+              value={form.username}
+              onChange={(e) => setForm({ ...form, username: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 20), usernameTouched: true })}
+              className="txt-input"
+              placeholder="your_username"
+              required
+            />
+            <p className="text-xs text-txt-gray mt-1">This is your handle: @{form.username || "username"}</p>
           </div>
 
           <div>
