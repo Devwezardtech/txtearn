@@ -3,18 +3,30 @@ import crypto from "crypto";
 import { generateAccessToken, generateRefreshToken } from "../middleware/auth.js";
 import { logger } from "../utils/logger.js";
 
+const isProd = process.env.NODE_ENV === "production";
+// "none" is required for cross-site cookie auth (e.g. Vercel frontend -> Render backend).
+// Override with COOKIE_SAMESITE=lax when frontend is same-origin/proxied.
+const COOKIE_SAMESITE = process.env.COOKIE_SAMESITE || (isProd ? "none" : "lax");
+const COOKIE_SECURE = process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === "true" : isProd;
+
 const COOKIE_OPTIONS = {
   httpOnly: true,
-  sameSite: "lax",
-  secure: process.env.NODE_ENV === "production",
+  sameSite: COOKIE_SAMESITE,
+  secure: COOKIE_SECURE,
   maxAge: 15 * 60 * 1000, // 15 minutes
 };
 
 const REFRESH_COOKIE_OPTIONS = {
   httpOnly: true,
-  sameSite: "lax",
-  secure: process.env.NODE_ENV === "production",
+  sameSite: COOKIE_SAMESITE,
+  secure: COOKIE_SECURE,
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+};
+
+const CLEAR_COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: COOKIE_SAMESITE,
+  secure: COOKIE_SECURE,
 };
 
 // POST /api/auth/register
@@ -110,9 +122,8 @@ export const login = async (req, res, next) => {
 
 // POST /api/auth/logout
 export const logout = (req, res) => {
-  const opts = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" };
-  res.clearCookie("accessToken", opts);
-  res.clearCookie("refreshToken", opts);
+  res.clearCookie("accessToken", CLEAR_COOKIE_OPTIONS);
+  res.clearCookie("refreshToken", CLEAR_COOKIE_OPTIONS);
   return res.json({ success: true, message: "Logged out." });
 };
 
@@ -207,9 +218,8 @@ export const changePassword = async (req, res, next) => {
     user.password = newPassword;
     await user.save();
 
-    const opts = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" };
-    res.clearCookie("accessToken", opts);
-    res.clearCookie("refreshToken", opts);
+    res.clearCookie("accessToken", CLEAR_COOKIE_OPTIONS);
+    res.clearCookie("refreshToken", CLEAR_COOKIE_OPTIONS);
 
     logger.info(`Password changed for user: ${user._id}`);
 

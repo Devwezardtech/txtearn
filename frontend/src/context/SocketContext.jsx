@@ -4,6 +4,10 @@ import { useAuth } from "./AuthContext";
 const SocketContext = createContext(null);
 const PresenceContext = createContext(new Set());
 
+const apiBase = import.meta.env.VITE_API_URL || "";
+const derivedOrigin = /^https?:\/\//i.test(apiBase) ? new URL(apiBase).origin : "";
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || import.meta.env.VITE_API_ORIGIN || derivedOrigin || "/";
+
 export const SocketProvider = ({ children }) => {
   const [socket, setSocket] = useState(null);
   const [onlineUserIds, setOnlineUserIds] = useState(() => new Set());
@@ -15,7 +19,11 @@ export const SocketProvider = ({ children }) => {
     const connect = async () => {
       const { io } = await import("socket.io-client");
       if (cancelled) return;
-      s = io("/", { withCredentials: true });
+      s = io(SOCKET_URL, {
+        withCredentials: true,
+        // Prefer polling first for environments where websocket proxying is unavailable (e.g. Vercel rewrites).
+        transports: ["polling", "websocket"],
+      });
       setSocket(s);
     };
     connect();
