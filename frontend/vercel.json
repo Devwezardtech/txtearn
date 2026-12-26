@@ -1,4 +1,4 @@
-﻿{
+{
   "rewrites": [
     { "source": "/api", "destination": "https://txtearn.onrender.com/api" },
     { "source": "/api/(.*)", "destination": "https://txtearn.onrender.com/api/$1" },
