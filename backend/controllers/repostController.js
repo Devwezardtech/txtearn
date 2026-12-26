@@ -1,5 +1,7 @@
 import Repost from "../models/Repost.js";
 import Post from "../models/Post.js";
+import { notifyUser } from "../utils/notify.js";
+import { incrementMissionActivity } from "./missionController.js";
 
 // POST /api/reposts
 export const createRepost = async (req, res, next) => {
@@ -18,6 +20,16 @@ export const createRepost = async (req, res, next) => {
 
     await Repost.create({ user: req.user.id, post: postId });
     await Post.findByIdAndUpdate(postId, { $inc: { repostsCount: 1 } });
+
+    await notifyUser({
+      userId: post.user,
+      actorId: req.user.id,
+      type: "repost",
+      title: "New repost",
+      data: { postId },
+    });
+
+    await incrementMissionActivity(req.user.id);
 
     return res.status(201).json({ success: true, message: "Reposted." });
   } catch (err) {
@@ -50,6 +62,25 @@ export const getPostReposts = async (req, res, next) => {
       .populate("user", "username displayName avatar")
       .sort({ createdAt: -1 });
     return res.json({ success: true, reposts, count: reposts.length });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getUserReposts = async (req, res, next) => {
+  try {
+    const reposts = await Repost.find({ user: req.params.userId })
+      .populate({ path: "post", populate: { path: "user", select: "username displayName avatar" } })
+      .sort({ createdAt: -1 })
+      .limit(50);
+    const items = reposts
+      .filter((r) => r.post && !r.post.isDeleted)
+      .map((r) => ({
+        ...r.post.toObject(),
+        repostedAt: r.createdAt,
+        repostId: r._id,
+      }));
+    return res.json({ success: true, reposts: items });
   } catch (err) {
     next(err);
   }

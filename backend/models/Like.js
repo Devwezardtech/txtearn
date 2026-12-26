@@ -21,8 +21,14 @@ const likeSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-likeSchema.index({ user: 1, post: 1 }, { unique: true, partialFilterExpression: { post: { $exists: true } } });
-likeSchema.index({ user: 1, comment: 1 }, { unique: true, partialFilterExpression: { comment: { $exists: true } } });
+likeSchema.index(
+  { user: 1, post: 1 },
+  { unique: true, partialFilterExpression: { post: { $type: "objectId" } } }
+);
+likeSchema.index(
+  { user: 1, comment: 1 },
+  { unique: true, partialFilterExpression: { comment: { $type: "objectId" } } }
+);
 likeSchema.index({ post: 1, createdAt: -1 });
 
 export default mongoose.model("Like", likeSchema);

@@ -1,5 +1,7 @@
 import Bookmark from "../models/Bookmark.js";
 import Post from "../models/Post.js";
+import { notifyUser } from "../utils/notify.js";
+import { incrementMissionActivity } from "./missionController.js";
 
 // POST /api/bookmarks/:postId
 export const toggleBookmark = async (req, res, next) => {
@@ -16,6 +18,17 @@ export const toggleBookmark = async (req, res, next) => {
     }
 
     await Bookmark.create({ user: req.user.id, post: req.params.postId });
+
+    await notifyUser({
+      userId: post.user,
+      actorId: req.user.id,
+      type: "bookmark",
+      title: "Post saved",
+      data: { postId: post._id },
+    });
+
+    await incrementMissionActivity(req.user.id);
+
     return res.json({ success: true, bookmarked: true, message: "Bookmarked." });
   } catch (err) {
     next(err);

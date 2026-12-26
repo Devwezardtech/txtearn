@@ -26,10 +26,11 @@ const boostCampaignSchema = new mongoose.Schema(
     clicks: { type: Number, default: 0 },
     status: {
       type: String,
-      enum: ["active", "completed", "cancelled", "refunded"],
-      default: "active",
+      enum: ["pending_payment", "active", "completed", "cancelled", "refunded"],
+      default: "pending_payment",
       index: true,
     },
+    durationDays: { type: Number, default: 1, min: 1 },
     startDate: { type: Date, default: Date.now },
     endDate: { type: Date },
     refundAmount: { type: Number, default: 0 },

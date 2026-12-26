@@ -23,7 +23,7 @@ const readerRewardSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["pending", "paid"],
+      enum: ["pending", "available", "processing", "paid"],
       default: "pending",
       index: true,
     },

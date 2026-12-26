@@ -3,9 +3,6 @@ import axios from "axios";
 const api = axios.create({
   baseURL: "/api",
   withCredentials: true,
-  headers: {
-    "Content-Type": "application/json",
-  },
 });
 
 // Request timestamp for debugging
@@ -16,8 +13,14 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   async (err) => {
-    const original = err.config;
-    if (err.response && err.response.status === 401 && !original._retry) {
+    const original = err.config || {};
+    const url = original.url || "";
+    const isAuthAttempt =
+      url.includes("/auth/refresh") ||
+      url.includes("/auth/login") ||
+      url.includes("/auth/register");
+
+    if (err.response?.status === 401 && !original._retry && !isAuthAttempt) {
       original._retry = true;
       try {
         await api.post("/auth/refresh");

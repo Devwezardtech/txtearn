@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import dotenv from "dotenv";
+dotenv.config({ path: "C:\\code2025\\DEC_TXTEARN\\backend\\.env" });
 import { logger } from "../utils/logger.js";
 
 const connectDB = async () => {

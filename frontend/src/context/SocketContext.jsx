@@ -1,30 +1,79 @@
 import { createContext, useContext, useState, useEffect } from "react";
-import api from "../services/api";
+import { useAuth } from "./AuthContext";
 
 const SocketContext = createContext(null);
+const PresenceContext = createContext(new Set());
 
 export const SocketProvider = ({ children }) => {
   const [socket, setSocket] = useState(null);
+  const [onlineUserIds, setOnlineUserIds] = useState(() => new Set());
+  const { user } = useAuth();
 
   useEffect(() => {
-    const importSocketIO = async () => {
+    let s;
+    let cancelled = false;
+    const connect = async () => {
       const { io } = await import("socket.io-client");
-      const s = io("/");
+      if (cancelled) return;
+      s = io("/", { withCredentials: true });
       setSocket(s);
-      return () => {
-        s.disconnect();
-      };
     };
-    importSocketIO();
+    connect();
+    return () => {
+      cancelled = true;
+      if (s) s.disconnect();
+    };
   }, []);
 
-  return <SocketContext.Provider value={socket}>{children}</SocketContext.Provider>;
+  useEffect(() => {
+    if (!socket || !user?._id) return;
+    const join = () => socket.emit("joinRoom", `user:${user._id}`);
+    join();
+    socket.on("connect", join);
+    return () => {
+      socket.off("connect", join);
+      socket.emit("leaveRoom", `user:${user._id}`);
+    };
+  }, [socket, user?._id]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const onUpdate = ({ userId, isOnline } = {}) => {
+      if (!userId) return;
+      setOnlineUserIds((prev) => {
+        const next = new Set(prev);
+        const id = String(userId);
+        if (isOnline) next.add(id);
+        else next.delete(id);
+        return next;
+      });
+    };
+    const onState = ({ onlineUserIds: ids } = {}) => {
+      const arr = Array.isArray(ids) ? ids.map(String) : [];
+      setOnlineUserIds((prev) => {
+        const next = new Set(prev);
+        arr.forEach((id) => next.add(id));
+        return next;
+      });
+    };
+    socket.on("presence:update", onUpdate);
+    socket.on("presence:state", onState);
+    return () => {
+      socket.off("presence:update", onUpdate);
+      socket.off("presence:state", onState);
+    };
+  }, [socket]);
+
+  return (
+    <SocketContext.Provider value={socket}>
+      <PresenceContext.Provider value={onlineUserIds}>
+        {children}
+      </PresenceContext.Provider>
+    </SocketContext.Provider>
+  );
 };
 
-export const useSocket = () => {
-  const ctx = useContext(SocketContext);
-  if (!ctx) throw new Error("useSocket must be used within SocketProvider");
-  return ctx;
-};
+export const useSocket = () => useContext(SocketContext);
+export const usePresence = () => useContext(PresenceContext);
 
 export default SocketContext;

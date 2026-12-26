@@ -10,7 +10,7 @@ const notificationSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ["like", "comment", "follow", "mention", "repost", "earning", "reward", "boost", "system", "withdrawal"],
+      enum: ["like", "comment", "follow", "mention", "repost", "bookmark", "post", "earning", "reward", "boost", "system", "withdrawal"],
       required: true,
     },
     title: { type: String, required: true },

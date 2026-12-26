@@ -12,12 +12,16 @@ import earningRoutes from "./earningRoutes.js";
 import missionRoutes from "./missionRoutes.js";
 import rewardRoutes from "./rewardRoutes.js";
 import boostRoutes from "./boostRoutes.js";
+import feedRoutes from "./feedRoutes.js";
+import revenueRoutes from "./revenueRoutes.js";
 import walletRoutes from "./walletRoutes.js";
 import transactionRoutes from "./transactionRoutes.js";
 import payoutRoutes from "./payoutRoutes.js";
 import notificationRoutes from "./notificationRoutes.js";
 import reportRoutes from "./reportRoutes.js";
 import adminRoutes from "./adminRoutes.js";
+import withdrawalRoutes from "./withdrawalRoutes.js";
+import messageRoutes from "./messageRoutes.js";
 
 const apiRoutes = {
   auth: authRoutes,
@@ -40,6 +44,10 @@ const apiRoutes = {
   notifications: notificationRoutes,
   reports: reportRoutes,
   admin: adminRoutes,
+  feed: feedRoutes,
+  revenue: revenueRoutes,
+  withdrawals: withdrawalRoutes,
+  messages: messageRoutes,
 };
 
 export default apiRoutes;

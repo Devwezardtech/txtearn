@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 
 const userSchema = new mongoose.Schema(
   {
@@ -28,9 +29,14 @@ const userSchema = new mongoose.Schema(
     },
     password: {
       type: String,
-      required: [true, "Password is required"],
+      required: function () { return !this.googleId; },
       minlength: [8, "Password must be at least 8 characters"],
       select: false,
+    },
+    googleId: {
+      type: String,
+      default: "",
+      index: true,
     },
     bio: {
       type: String,
@@ -40,6 +46,29 @@ const userSchema = new mongoose.Schema(
     avatar: {
       type: String,
       default: "",
+    },
+    coverPhoto: {
+      type: String,
+      default: "",
+    },
+    isDeactivated: {
+      type: Boolean,
+      default: false,
+    },
+    suspensionAppealStatus: {
+      type: String,
+      enum: ["none", "pending", "reviewed"],
+      default: "none",
+    },
+    suspensionAppealMessage: {
+      type: String,
+      default: "",
+      maxlength: 300,
+    },
+    blocked: {
+      type: [mongoose.Schema.Types.ObjectId],
+      default: [],
+      ref: "User",
     },
     role: {
       type: String,
@@ -53,6 +82,14 @@ const userSchema = new mongoose.Schema(
     emailVerified: {
       type: Boolean,
       default: false,
+    },
+    resetPasswordToken: {
+      type: String,
+      select: false,
+    },
+    resetPasswordExpires: {
+      type: Date,
+      select: false,
     },
     country: {
       type: String,
@@ -84,6 +121,13 @@ userSchema.pre("save", async function (next) {
 
 userSchema.methods.comparePassword = async function (candidatePassword) {
   return bcrypt.compare(candidatePassword, this.password);
+};
+
+userSchema.methods.createResetPasswordToken = function () {
+  const resetToken = crypto.randomBytes(32).toString("hex");
+  this.resetPasswordToken = resetToken;
+  this.resetPasswordExpires = Date.now() + 30 * 60 * 1000; // 30 minutes expiry
+  return resetToken;
 };
 
 userSchema.methods.toPublicJSON = function () {

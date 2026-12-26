@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import api from "../services/api";
 
 const AuthContext = createContext(null);
@@ -6,16 +6,50 @@ const AuthContext = createContext(null);
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const abortControllerRef = useRef(null);
 
   const loadUser = useCallback(async () => {
+    // Cancel any in-flight request from a previous StrictMode double-mount
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     try {
-      const res = await api.get("/auth/me");
+      const res = await api.get("/auth/me", { signal: controller.signal });
+      if (abortControllerRef.current !== controller) return;
       setUser(res.data.user || null);
     } catch (err) {
-      setUser(null);
+      if (controller.signal.aborted || abortControllerRef.current !== controller) return;
+      if (err.response && err.response.status === 429) {
+        try {
+          const res = await api.get("/auth/me", { signal: controller.signal });
+          if (abortControllerRef.current !== controller) return;
+          setUser(res.data.user || null);
+          return;
+        } catch (retryErr) {
+          if (controller.signal.aborted || abortControllerRef.current !== controller) return;
+          setUser(null);
+        }
+      } else {
+        setUser(null);
+      }
     } finally {
-      setLoading(false);
+      // Only finalize the active request (ignore aborted/stale StrictMode request)
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+        setLoading(false);
+      }
     }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+    };
   }, []);
 
   useEffect(() => {

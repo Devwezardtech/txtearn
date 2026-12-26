@@ -1,16 +1,11 @@
 import express from "express";
-import {
-  getAdImpressions,
-  recordAdImpression,
-} from "../controllers/adController.js";
-import { authenticate, optionalAuth, authorize } from "../middleware/auth.js";
+import { recordPlatformAdView, getAdsConfig } from "../controllers/adController.js";
+import { optionalAuth } from "../middleware/auth.js";
 
 const router = express.Router();
 
-router.get("/", optionalAuth, getAdImpressions);
-router.post("/", optionalAuth, recordAdImpression);
-router.get("/admin", authorize("admin"), (req, res) => {
-  res.json({ success: true, message: "Admin ad stats endpoint" });
-});
+router.get("/config", getAdsConfig);
+// Public: records platform feed ad view (visitors + logged-in users)
+router.post("/platform-view", optionalAuth, recordPlatformAdView);
 
 export default router;

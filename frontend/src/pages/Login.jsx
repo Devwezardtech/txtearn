@@ -1,13 +1,14 @@
 import { useState } from "react";
-import api from "../services/api";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { useNavigate } from "react-router-dom";
+import GoogleSignInButton from "../components/GoogleSignInButton";
 
 const Login = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -16,10 +17,12 @@ const Login = () => {
     setError("");
     setSubmitting(true);
     try {
-      await api.post("/auth/login", { email, password });
+      await login({ email: email.trim(), password });
       navigate("/");
     } catch (err) {
-      setError(err.response?.data?.message || "Login failed.");
+      const data = err.response?.data;
+      const details = Array.isArray(data?.errors) ? data.errors.map((x) => x.message).filter(Boolean) : [];
+      setError(details[0] || data?.message || "Login failed.");
     } finally {
       setSubmitting(false);
     }
@@ -28,11 +31,17 @@ const Login = () => {
   return (
     <div className="min-h-screen flex items-center justify-center bg-txt-light px-4">
       <div className="w-full max-w-md">
-        <div className="mb-8 flex items-center gap-2">
-          <span className="font-mono text-xs bg-txt-black text-white px-1.5 rounded">TXT</span>
-          <span className="text-2xl font-bold text-txt-black">TxtEarn</span>
+        <div className="space-y-4">
+          <GoogleSignInButton text="signin_with" />
+
+          <div className="flex items-center gap-3">
+            <div className="h-px bg-txt-light flex-1" />
+            <span className="text-xs text-txt-gray">or</span>
+            <div className="h-px bg-txt-light flex-1" />
+          </div>
         </div>
-        <form onSubmit={handleSubmit} className="space-y-4">
+
+        <form onSubmit={handleSubmit} className="space-y-4 mt-4">
           <div>
             <label className="block text-sm font-medium mb-1 text-txt-dark">Email</label>
             <input
@@ -41,17 +50,28 @@ const Login = () => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="input"
+              autoComplete="email"
             />
           </div>
           <div>
             <label className="block text-sm font-medium mb-1 text-txt-dark">Password</label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="input"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? "text" : "password"}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="input pr-16"
+                autoComplete="current-password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-txt-gray hover:text-txt-black"
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
           </div>
           {error && <div className="text-sm text-red-600">{error}</div>}
           <button type="submit" disabled={submitting} className="btn-primary w-full">
@@ -60,7 +80,7 @@ const Login = () => {
         </form>
         <p className="mt-6 text-center text-sm text-txt-gray">
           Don't have an account?{" "}
-          <a href="/register" className="txt-link">Sign up</a>
+          <Link to="/register" className="txt-link">Sign up</Link>
         </p>
       </div>
     </div>

@@ -17,6 +17,8 @@ import { logger } from "./utils/logger.js";
 dotenv.config();
 
 const app = express();
+app.set("trust proxy", 1);
+
 const httpServer = createServer(app);
 const io = new IOServer(httpServer, {
   cors: {
@@ -25,6 +27,7 @@ const io = new IOServer(httpServer, {
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
   },
 });
+initSocket(io);
 
 const PORT = process.env.PORT || 5000;
 
@@ -40,28 +43,19 @@ app.use(
     allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
   })
 );
-app.use(express.json({ limit: "10kb" }));
-app.use(express.urlencoded({ extended: true, limit: "10kb" }));
+app.use(express.json({ limit: "2mb" }));
+app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 app.use(cookieParser());
 
 // Global rate limiter
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 300, // limit each IP to 300 requests per windowMs
+  max: 1000, // limit each IP per windowMs (SPA makes several requests per page)
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: "Too many requests, please try again later." },
 });
 app.use(globalLimiter);
-
-// Strict rate limiter for auth endpoints
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 20,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { success: false, message: "Too many authentication attempts, please try again later." },
-});
 
 // --- Health endpoint ---
 app.get("/health", (req, res) => {
@@ -75,7 +69,7 @@ app.get("/health", (req, res) => {
 });
 
 // --- Routes ---
-app.use("/api/auth", authLimiter, apiRoutes.auth);
+app.use("/api/auth", apiRoutes.auth);
 app.use("/api/users", apiRoutes.users);
 app.use("/api/posts", apiRoutes.posts);
 app.use("/api/comments", apiRoutes.comments);
@@ -89,27 +83,76 @@ app.use("/api/earnings", apiRoutes.earnings);
 app.use("/api/missions", apiRoutes.missions);
 app.use("/api/rewards", apiRoutes.rewards);
 app.use("/api/boost", apiRoutes.boost);
+app.use("/api/feed", apiRoutes.feed);
+app.use("/api/revenue", apiRoutes.revenue);
+app.use("/api/withdrawals", apiRoutes.withdrawals);
 app.use("/api/wallets", apiRoutes.wallets);
 app.use("/api/transactions", apiRoutes.transactions);
 app.use("/api/payouts", apiRoutes.payouts);
 app.use("/api/notifications", apiRoutes.notifications);
+app.use("/api/messages", apiRoutes.messages);
 app.use("/api/reports", apiRoutes.reports);
 app.use("/api/admin", apiRoutes.admin);
 
-// Socket.io connection handling
+// Socket.io connection handling (minimal presence)
+const onlineUsers = new Map(); // userId -> connection count
+const emitPresence = (userId, isOnline) => {
+  io.emit("presence:update", { userId: String(userId), isOnline: !!isOnline });
+};
+
 io.on("connection", (socket) => {
   logger.info(`Socket connected: ${socket.id}`);
 
   socket.on("joinRoom", (roomId) => {
     socket.join(roomId);
+    if (typeof roomId === "string" && roomId.startsWith("user:")) {
+      const userId = roomId.slice("user:".length);
+      if (userId) {
+        socket.data.userId = String(userId);
+        const prev = onlineUsers.get(String(userId)) || 0;
+        onlineUsers.set(String(userId), prev + 1);
+        if (prev === 0) emitPresence(userId, true);
+      }
+    }
     logger.debug(`Socket ${socket.id} joined room ${roomId}`);
   });
 
   socket.on("leaveRoom", (roomId) => {
     socket.leave(roomId);
+    if (typeof roomId === "string" && roomId.startsWith("user:")) {
+      const userId = roomId.slice("user:".length);
+      if (userId && socket.data?.userId === String(userId)) {
+        const prev = onlineUsers.get(String(userId)) || 0;
+        const next = Math.max(0, prev - 1);
+        if (next === 0) {
+          onlineUsers.delete(String(userId));
+          emitPresence(userId, false);
+        } else {
+          onlineUsers.set(String(userId), next);
+        }
+        socket.data.userId = null;
+      }
+    }
+  });
+
+  socket.on("presence:query", (userIds = []) => {
+    const ids = Array.isArray(userIds) ? userIds.map(String).filter(Boolean) : [];
+    const onlineUserIds = ids.filter((id) => (onlineUsers.get(id) || 0) > 0);
+    socket.emit("presence:state", { onlineUserIds });
   });
 
   socket.on("disconnect", () => {
+    const userId = socket.data?.userId;
+    if (userId) {
+      const prev = onlineUsers.get(String(userId)) || 0;
+      const next = Math.max(0, prev - 1);
+      if (next === 0) {
+        onlineUsers.delete(String(userId));
+        emitPresence(userId, false);
+      } else {
+        onlineUsers.set(String(userId), next);
+      }
+    }
     logger.info(`Socket disconnected: ${socket.id}`);
   });
 });

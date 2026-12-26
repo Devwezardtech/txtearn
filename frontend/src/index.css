@@ -14,6 +14,21 @@
     color: inherit;
     text-decoration: none;
   }
+  *:focus-visible {
+    outline: 2px solid #0EA5E9;
+    outline-offset: 2px;
+  }
+
+  /* Hide scrollbars globally (keep scrolling smooth) */
+  * {
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* IE/Edge legacy */
+  }
+  *::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
+  }
 }
 
 @layer components {
@@ -34,5 +49,281 @@
   }
   .txt-link {
     @apply text-brand-accent hover:underline text-sm;
+  }
+}
+
+/* TxtEarn — Design System
+   Brand: TxtEarn | Tagline: Share. Connect. Earn.
+   Original brand identity — not derived from X.com or any third-party trademark.
+*/
+
+@layer base {
+  :root {
+    --txt-radius: 0.75rem;
+    --txt-sidebar-width: 260px;
+    --txt-right-width: 330px;
+    --txt-header-height: 56px;
+    --txt-transition: all 0.2s ease;
+  }
+
+  /* Focus-visible for accessibility */
+  *:focus-visible {
+    outline: 2px solid var(--txt-accent);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* ---------- Brand tokens (mapped to Tailwind colors in tailwind.config.js) ---------- */
+
+  /* Logo mark */
+  .txt-logo-mark {
+    @apply w-8 h-8 text-txt-black;
+  }
+
+  /* ---------- Buttons ---------- */
+  .txt-btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-60 disabled:pointer-events-none;
+  }
+  .txt-btn-primary {
+    @apply txt-btn bg-txt-black text-white focus:ring-txt-black;
+  }
+  .txt-btn-primary:hover:not(:disabled) {
+    @apply bg-gray-800;
+  }
+  .txt-btn-outline {
+    @apply txt-btn border border-txt-gray text-txt-dark bg-white focus:ring-txt-black;
+  }
+  .txt-btn-outline:hover:not(:disabled) {
+    @apply bg-txt-light;
+  }
+  .txt-btn-ghost {
+    @apply txt-btn text-txt-dark bg-transparent hover:bg-txt-light focus:ring-txt-black;
+  }
+  .txt-btn-danger {
+    @apply txt-btn bg-red-50 text-red-700 border border-red-100 focus:ring-red-500;
+  }
+  .txt-btn-danger:hover:not(:disabled) {
+    @apply bg-red-100;
+  }
+  .txt-btn-sm {
+    @apply txt-btn px-3 py-1.5 text-xs;
+  }
+  .txt-btn-lg {
+    @apply txt-btn px-6 py-3 text-base;
+  }
+  .txt-btn-full {
+    @apply w-full;
+  }
+
+  /* ---------- Inputs ---------- */
+  .txt-input {
+    @apply w-full px-4 py-3 rounded-lg border border-txt-gray bg-white text-txt-dark placeholder:text-txt-gray focus:outline-none focus:ring-2 focus:ring-brand-accent transition-colors;
+  }
+  .txt-input-error {
+    @apply border-red-500 focus:ring-red-500;
+  }
+  .txt-textarea {
+    @apply txt-input min-h-[100px] resize-none;
+  }
+
+  /* ---------- Cards ---------- */
+  .txt-card {
+    @apply bg-white rounded-[var(--txt-radius)] border border-txt-gray shadow-sm;
+  }
+  .txt-card-hover {
+    @apply txt-card transition-colors hover:bg-txt-light hover:border-brand-accent/30;
+  }
+
+  /* ---------- Badges ---------- */
+  .txt-badge {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider;
+  }
+  .txt-badge-primary {
+    @apply txt-badge bg-txt-black text-white;
+  }
+  .txt-badge-sponsored {
+    @apply txt-badge bg-amber-50 text-amber-700 border border-amber-100;
+  }
+  .txt-badge-success {
+    @apply txt-badge bg-green-50 text-green-700 border border-green-100;
+  }
+  .txt-badge-warning {
+    @apply txt-badge bg-amber-50 text-amber-700 border border-amber-100;
+  }
+  .txt-badge-info {
+    @apply txt-badge bg-blue-50 text-blue-700 border border-blue-100;
+  }
+
+  /* ---------- Avatar ---------- */
+  .txt-avatar {
+    @apply relative rounded-full overflow-hidden border border-txt-gray bg-txt-gray flex items-center justify-center text-txt-black font-medium select-none w-8 h-8 text-xs;
+  }
+  .txt-avatar-sm { @apply w-6 h-6 text-[10px]; }
+  .txt-avatar-lg { @apply w-10 h-10 text-sm; }
+  .txt-avatar-xl { @apply w-12 h-12 text-base; }
+  .txt-avatar img {
+    @apply w-full h-full object-cover;
+  }
+  .txt-avatar-status {
+    @apply absolute right-0 bottom-0 w-2.5 h-2.5 rounded-full border-2 border-white bg-green-500;
+  }
+
+  /* ---------- Skeleton loading ---------- */
+  .txt-skeleton {
+    @apply animate-pulse rounded bg-txt-light;
+  }
+  .txt-skeleton-text { @apply txt-skeleton h-4 w-3/4 mb-2; }
+  .txt-skeleton-text-short { @apply txt-skeleton h-4 w-1/2 mb-2; }
+  .txt-skeleton-avatar { @apply txt-skeleton w-8 h-8; }
+  .txt-skeleton-circle { @apply txt-skeleton w-full h-full rounded-full; }
+  .txt-skeleton-line {
+    @apply txt-skeleton h-3 mb-1.5;
+  }
+  .txt-skeleton-line.w-3\/4 { width: 75%; }
+  .txt-skeleton-line.w-full { width: 100%; }
+  .txt-skeleton-line.w-1\/2 { width: 50%; }
+
+  /* ---------- Empty states ---------- */
+  .txt-empty-state {
+    @apply flex flex-col items-center justify-center text-center py-20 px-6;
+  }
+  .txt-empty-icon {
+    @apply w-16 h-16 rounded-full bg-txt-light flex items-center justify-center text-txt-gray mb-4 text-2xl;
+  }
+  .txt-empty-title {
+    @apply text-lg font-medium text-txt-black mb-1;
+  }
+  .txt-empty-subtitle {
+    @apply text-sm text-txt-gray mb-6 max-w-xs;
+  }
+
+  /* ---------- Error states ---------- */
+  .txt-error-text {
+    @apply text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg border border-red-100;
+  }
+
+  /* ---------- Links ---------- */
+  .txt-link {
+    @apply text-brand-accent text-sm font-medium hover:underline transition-colors;
+  }
+  .txt-link-small {
+    @apply text-xs text-txt-gray hover:text-brand-accent hover:underline transition-colors;
+  }
+
+  /* ---------- Separator ---------- */
+  .txt-separator {
+    @apply border-t border-txt-light my-4;
+  }
+
+  /* ---------- Section header ---------- */
+  .txt-section-header {
+    @apply flex items-center justify-between mb-4;
+  }
+  .txt-section-title {
+    @apply text-sm font-semibold text-txt-black uppercase tracking-wider;
+  }
+
+  /* ---------- List item (sidebar/nav) ---------- */
+  .txt-nav-item {
+    @apply flex items-center gap-3 px-4 py-2.5 text-sm font-medium rounded-lg text-txt-dark transition-colors focus:outline-none focus:ring-2 focus:ring-txt-light focus:ring-offset-0;
+  }
+  .txt-nav-item:hover {
+    @apply bg-txt-light text-txt-black;
+  }
+  .txt-nav-item-active {
+    @apply bg-txt-black text-white;
+  }
+  .txt-nav-item-active svg {
+    @apply text-white;
+  }
+
+  /* ---------- Ad placement ---------- */
+  .txt-ad-placement {
+    @apply txt-card p-4 mb-6;
+  }
+  .txt-ad-label {
+    @apply flex items-center gap-1 mb-2;
+  }
+  .txt-ad-label-text {
+    @apply text-[10px] font-semibold text-txt-gray uppercase tracking-wider;
+  }
+
+  /* ---------- Modal ---------- */
+  .txt-modal-overlay {
+    @apply fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4;
+  }
+  .txt-modal {
+    @apply bg-white rounded-[var(--txt-radius)] shadow-xl w-full max-w-md border border-txt-gray max-h-[90vh] overflow-y-auto;
+  }
+  .txt-modal-header {
+    @apply flex items-center justify-between px-6 py-4 border-b border-txt-light;
+  }
+  .txt-modal-title {
+    @apply text-lg font-semibold text-txt-black;
+  }
+  .txt-modal-body {
+    @apply px-6 py-4;
+  }
+  .txt-modal-footer {
+    @apply px-6 py-4 border-t border-txt-light flex justify-end gap-2;
+  }
+
+  /* ---------- Dropdown ---------- */
+  .txt-dropdown {
+    @apply absolute z-40 mt-1.5 w-48 rounded-[var(--txt-radius)] border border-txt-gray bg-white shadow-lg py-2 overflow-hidden;
+  }
+  .txt-dropdown-item {
+    @apply flex items-center gap-3 px-4 py-2.5 text-sm text-txt-dark transition-colors cursor-pointer;
+  }
+  .txt-dropdown-item:hover {
+    @apply bg-txt-light;
+  }
+  .txt-dropdown-item-danger {
+    @apply text-red-600 hover:bg-red-50;
+  }
+
+  /* ---------- Table ---------- */
+  .txt-table {
+    @apply w-full text-left border-collapse;
+  }
+  .txt-table th {
+    @apply px-4 py-3 text-xs font-semibold text-txt-gray uppercase tracking-wider border-b border-txt-light bg-txt-light;
+  }
+  .txt-table td {
+    @apply px-4 py-4 border-b border-txt-light text-sm text-txt-dark;
+  }
+  .txt-table tr:hover {
+    @apply bg-txt-light;
+  }
+
+  /* ---------- Badge / stat ---------- */
+  .txt-stat {
+    @apply text-center;
+  }
+  .txt-stat-value {
+    @apply text-xl font-bold text-txt-black;
+  }
+  .txt-stat-label {
+    @apply text-xs text-txt-gray;
+  }
+
+  /* ---------- Toast ---------- */
+  .txt-toast {
+    @apply fixed bottom-6 right-6 z-50 max-w-md;
+  }
+  .txt-toast-item {
+    @apply bg-white border border-txt-gray rounded-[var(--txt-radius)] shadow-xl p-4 flex items-start gap-3 mb-2 transform transition-all;
+  }
+  .txt-toast-success { @apply border-green-200 bg-green-50; }
+  .txt-toast-error { @apply border-red-200 bg-red-50; }
+  .txt-toast-info { @apply border-blue-200 bg-blue-50; }
+
+  /* ---------- Responsive utilities ---------- */
+  .txt-hide-mobile {
+    @apply hidden md:block;
+  }
+  .txt-show-mobile {
+    @apply block md:hidden;
   }
 }

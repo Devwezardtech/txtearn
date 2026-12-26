@@ -2,8 +2,10 @@ import Post from "../models/Post.js";
 import User from "../models/User.js";
 import Wallet from "../models/Wallet.js";
 import Transaction from "../models/Transaction.js";
+import Follow from "../models/Follow.js";
 import { getIO } from "../config/socket.js";
 import { logger } from "../utils/logger.js";
+import { notifyUser } from "../utils/notify.js";
 
 const FREE_POSTS_PER_WINDOW = 5;
 const PAID_POST_COST = 10; // ₱10
@@ -84,6 +86,25 @@ export const createPost = async (req, res, next) => {
       io.emit("newPost", populated);
     } catch (e) {
       // Socket not critical
+    }
+
+    // Notify followers about new post
+    try {
+      const followers = await Follow.find({ following: userId }).select("follower").lean();
+      const actorName = populated?.user?.displayName || populated?.user?.username || "Someone";
+      await Promise.all(
+        followers.map((f) =>
+          notifyUser({
+            userId: f.follower,
+            actorId: userId,
+            type: "post",
+            title: "New post",
+            data: { postId: post._id, actorName },
+          })
+        )
+      );
+    } catch (e) {
+      // notification failure should not block post creation
     }
 
     logger.info(`Post created: ${post._id} (paid=${isPaid})`);
