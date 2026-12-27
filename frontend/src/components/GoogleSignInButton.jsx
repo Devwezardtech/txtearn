@@ -52,12 +52,14 @@ const GoogleSignInButton = ({ text = "continue_with" }) => {
           },
         });
         btnRef.current.innerHTML = "";
+        const containerWidth = btnRef.current.parentElement?.clientWidth || btnRef.current.clientWidth || 360;
+        const width = Math.max(240, Math.min(360, Math.floor(containerWidth)));
         window.google.accounts.id.renderButton(btnRef.current, {
           theme: "outline",
           size: "large",
           shape: "pill",
           text,
-          width: 360,
+          width,
         });
       } catch (e) {
         if (!cancelled) setError("Google sign-in is unavailable.");
@@ -73,7 +75,7 @@ const GoogleSignInButton = ({ text = "continue_with" }) => {
 
   return (
     <div className="space-y-2">
-      <div ref={btnRef} className="w-full flex justify-center" />
+      <div ref={btnRef} className="w-full max-w-full overflow-hidden flex justify-center" />
       {error && <div className="text-sm text-red-600 text-center">{error}</div>}
     </div>
   );
