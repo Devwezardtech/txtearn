@@ -24,9 +24,24 @@ function wrapText(ctx, text, maxWidth) {
     if (words.length === 0) { out.push(""); continue; }
     let line = "";
     for (const word of words) {
-      const test = line ? line + " " + word : word;
-      if (ctx.measureText(test).width > maxWidth && line) { out.push(line); line = word; }
-      else line = test;
+      let token = word;
+      // Break very long words/tokens so they don't overflow the image width
+      while (ctx.measureText(token).width > maxWidth) {
+        let cut = token.length;
+        while (cut > 1 && ctx.measureText(token.slice(0, cut)).width > maxWidth) cut--;
+        const chunk = token.slice(0, Math.max(1, cut));
+        if (line) { out.push(line); line = ""; }
+        out.push(chunk);
+        token = token.slice(Math.max(1, cut));
+      }
+      if (!token) continue;
+      const test = line ? line + " " + token : token;
+      if (ctx.measureText(test).width > maxWidth && line) {
+        out.push(line);
+        line = token;
+      } else {
+        line = test;
+      }
     }
     if (line) out.push(line);
   }
@@ -314,26 +329,27 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
     setSavingImage(true);
     try {
       const W = 1080;
-      const outer = 16; // small outer margin
-      const cardX = outer;
-      const cardW = W - outer * 2;
-      const innerX = cardX + 48;
-      const contentW = cardW - 96;
+      const H = 1080; // 1:1 for Instagram-friendly posting
+      const outerX = 16; // keep left/right margin tight
+      const minOuterY = 96; // extra space on top/bottom
+      const cardX = outerX;
+      const cardW = W - outerX * 2;
+      const innerX = cardX + 56;
+      const contentW = cardW - 112;
 
       // Measure content
       const measureCanvas = document.createElement("canvas");
       const mctx = measureCanvas.getContext("2d");
-      mctx.font = "48px Arial, sans-serif";
+      mctx.font = "58px Arial, sans-serif";
       const rawLines = wrapText(mctx, post.content || "", contentW);
       const maxLines = 24;
       const lines = rawLines.slice(0, maxLines);
-      const lineH = 66;
+      const lineH = 78;
       const contentBlockH = Math.max(lineH, lines.length * lineH);
 
-      const topBlock = 165;
+      const topBlock = 210;
       const bottomBlock = 110;
       const cardH = topBlock + contentBlockH + bottomBlock;
-      const H = cardH + outer * 2;
 
       const canvas = document.createElement("canvas");
       canvas.width = W; canvas.height = H;
@@ -342,7 +358,8 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
       ctx.fillStyle = "#F8FAFC";
       ctx.fillRect(0, 0, W, H);
 
-      const cardY = outer;
+      // Center the card vertically to create balanced top/bottom space
+      const cardY = Math.max(minOuterY, Math.round((H - cardH) / 2));
       ctx.fillStyle = "#FFFFFF";
       roundRect(ctx, cardX, cardY, cardW, cardH, 28);
       ctx.fill();
@@ -351,7 +368,7 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
       ctx.stroke();
 
       // Avatar
-      const ax = innerX + 4, ay = cardY + 68, ar = 42;
+      const ax = innerX + 8, ay = cardY + 86, ar = 52;
       ctx.fillStyle = "#E2E8F0";
       ctx.beginPath(); ctx.arc(ax, ay, ar, 0, Math.PI * 2); ctx.fill();
       let avatarDrawn = false;
@@ -367,7 +384,7 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
       }
       if (!avatarDrawn) {
         ctx.fillStyle = "#0F172A";
-        ctx.font = "bold 34px Arial, sans-serif";
+        ctx.font = "bold 42px Arial, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText((user.displayName || user.username || "U").charAt(0).toUpperCase(), ax, ay);
@@ -378,15 +395,15 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
       // Name / meta
       const name = user.displayName || user.username || "User";
       ctx.fillStyle = "#0F172A";
-      ctx.font = "bold 40px Arial, sans-serif";
-      ctx.fillText(name, ax + ar + 20, cardY + 56);
+      ctx.font = "42px Arial, sans-serif";
+      ctx.fillText(name, ax + ar + 24, cardY + 72);
       ctx.fillStyle = "#64748B";
-      ctx.font = "28px Arial, sans-serif";
-      ctx.fillText(`@${user.username || "user"}${time ? " · " + time : ""}`, ax + ar + 20, cardY + 96);
+      ctx.font = "30px Arial, sans-serif";
+      ctx.fillText(`@${user.username || "user"}${time ? " · " + time : ""}`, ax + ar + 24, cardY + 116);
 
       // Content
       ctx.fillStyle = "#0F172A";
-      ctx.font = "48px Arial, sans-serif";
+      ctx.font = "58px Arial, sans-serif";
       let y = cardY + topBlock;
       for (const line of lines) {
         ctx.fillText(line, innerX, y);
@@ -407,14 +424,14 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
       const fakeComments = fmt(rand(51000, 993000));
       const fakeReposts = fmt(rand(9500, 989000));
       const fakeViews = fmt(rand(1100000, 5900000));
-      const statsY = cardY + cardH - 68;
+      const statsY = cardY + cardH - 72;
       ctx.fillStyle = "#64748B";
-      ctx.font = "28px Arial, sans-serif";
+      ctx.font = "32px Arial, sans-serif";
       ctx.fillText(`♡  ${fakeLikes}    💬  ${fakeComments}    ↻  ${fakeReposts}    ${fakeViews} views`, innerX, statsY);
 
       ctx.fillStyle = "#94A3B8";
-      ctx.font = "24px Arial, sans-serif";
-      ctx.fillText("- txtearn", innerX, cardY + cardH - 28);
+      ctx.font = "28px Arial, sans-serif";
+      ctx.fillText("- txtearn", innerX, cardY + cardH - 32);
 
       const a = document.createElement("a");
       a.download = `txtearn-post-${post._id || "share"}.png`;
