@@ -74,123 +74,137 @@ const Register = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-txt-light px-4">
-      <div className="w-full max-w-md">
-        <div className="space-y-4">
-          <GoogleSignInButton text="signup_with" />
-
-          <div className="flex items-center gap-3">
-            <div className="h-px bg-txt-light flex-1" />
-            <span className="text-xs text-txt-gray">or</span>
-            <div className="h-px bg-txt-light flex-1" />
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium mb-1 text-txt-dark">Username</label>
-              <input
-                required
-                value={form.username}
-                onChange={(e) => setForm({ ...form, username: e.target.value.replace(/[^A-Za-z]/g, "") })}
-                className="input"
-                autoComplete="username"
-                minLength={3}
-                maxLength={20}
-                placeholder="Letters only"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-1 text-txt-dark">Display name</label>
-              <input
-                value={form.displayName}
-                onChange={(e) => setForm({ ...form, displayName: e.target.value.replace(/[^A-Za-z\s]/g, "") })}
-                className="input"
-                autoComplete="nickname"
-                maxLength={50}
-                placeholder="Letters only"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1 text-txt-dark">Email</label>
-            <input
-              type="email"
-              required
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              className="input"
-              autoComplete="email"
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-1 text-txt-dark">Password</label>
-            <div className="relative">
-              <input
-                type={showPassword ? "text" : "password"}
-                required
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-                className="input pr-16"
-                autoComplete="new-password"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-txt-gray hover:text-txt-black"
-              >
-                {showPassword ? "Hide" : "Show"}
-              </button>
-            </div>
-            <div className="mt-2 space-y-1">
-              {passwordRules.map((r) => {
-                const ok = r.test(form.password);
-                return (
-                  <div key={r.key} className={`text-xs ${ok ? "text-txt-black" : "text-txt-gray"}`}>
-                    <span className="inline-block w-4">{ok ? "✓" : "•"}</span>
-                    {r.label}
-                  </div>
-                );
-              })}
+    <div className="fixed inset-0 overflow-hidden bg-txt-light px-3 sm:px-4 flex items-center justify-center">
+      <div className="w-full max-w-md max-h-[100dvh]">
+        <div className="bg-white border border-txt-light rounded-2xl shadow-sm p-3 sm:p-5">
+          <div className="space-y-2">
+            <GoogleSignInButton text="signup_with" />
+            <div className="flex items-center gap-2">
+              <div className="h-px bg-txt-light flex-1" />
+              <span className="text-[10px] text-txt-gray uppercase tracking-wide">or</span>
+              <div className="h-px bg-txt-light flex-1" />
             </div>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium mb-1 text-txt-dark">Confirm password</label>
-            <div className="relative">
-              <input
-                type={showConfirm ? "text" : "password"}
-                required
-                value={form.confirmPassword}
-                onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
-                className="input pr-16"
-                autoComplete="new-password"
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirm((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-txt-gray hover:text-txt-black"
-              >
-                {showConfirm ? "Hide" : "Show"}
-              </button>
-            </div>
-            {form.confirmPassword.length > 0 && (
-              <div className={`mt-1 text-xs ${passwordsMatch ? "text-txt-black" : "text-red-600"}`}>
-                {passwordsMatch ? "Passwords match." : "Passwords do not match."}
+          <form onSubmit={handleSubmit} className="space-y-2 mt-2.5">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label htmlFor="reg-username" className="block text-[11px] sm:text-xs font-medium mb-0.5 text-txt-dark">Username</label>
+                <input
+                  id="reg-username"
+                  required
+                  value={form.username}
+                  onChange={(e) => setForm({ ...form, username: e.target.value.replace(/[^A-Za-z]/g, "") })}
+                  className="input !py-1.5 !px-2.5 !text-[13px] sm:!text-sm"
+                  autoComplete="username"
+                  minLength={3}
+                  maxLength={20}
+                  placeholder=""
+                />
               </div>
-            )}
-          </div>
+              <div>
+                <label htmlFor="reg-displayname" className="block text-[11px] sm:text-xs font-medium mb-0.5 text-txt-dark">Display name</label>
+                <input
+                  id="reg-displayname"
+                  value={form.displayName}
+                  onChange={(e) => setForm({ ...form, displayName: e.target.value.replace(/[^A-Za-z\s]/g, "") })}
+                  className="input !py-1.5 !px-2.5 !text-[13px] sm:!text-sm"
+                  autoComplete="nickname"
+                  maxLength={50}
+                  placeholder=""
+                />
+              </div>
+            </div>
 
-          {error && <div className="text-sm text-red-600">{error}</div>}
-          <button type="submit" disabled={submitting} className="btn-primary w-full">
-            {submitting ? "Creating account..." : "Sign up"}
-          </button>
-        </form>
-        <p className="mt-6 text-center text-sm text-txt-gray">
-          Already have an account? <Link to="/login" className="txt-link">Log in</Link>
-        </p>
+            <div>
+              <label htmlFor="reg-email" className="block text-[11px] sm:text-xs font-medium mb-0.5 text-txt-dark">Email</label>
+              <input
+                id="reg-email"
+                type="email"
+                required
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                className="input !py-1.5 !px-2.5 !text-[13px] sm:!text-sm"
+                autoComplete="email"
+                placeholder="you@example.com"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="reg-password" className="block text-[11px] sm:text-xs font-medium mb-0.5 text-txt-dark">Password</label>
+              <div className="relative">
+                <input
+                  id="reg-password"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  className="input !py-1.5 !px-2.5 !text-[13px] sm:!text-sm pr-12"
+                  autoComplete="new-password"
+                  placeholder="Create a password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] sm:text-xs font-medium text-txt-gray hover:text-txt-black px-1 py-1"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+              <div className="mt-1 grid grid-cols-2 gap-x-2 gap-y-0.5">
+                {passwordRules.map((r) => {
+                  const ok = r.test(form.password);
+                  return (
+                    <div key={r.key} className={`text-[9px] sm:text-[10px] leading-tight ${ok ? "text-green-700" : "text-txt-gray"}`}>
+                      <span className="inline-block w-3">{ok ? "✓" : "•"}</span>
+                      {r.label}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="reg-confirm" className="block text-[11px] sm:text-xs font-medium mb-0.5 text-txt-dark">Confirm password</label>
+              <div className="relative">
+                <input
+                  id="reg-confirm"
+                  type={showConfirm ? "text" : "password"}
+                  required
+                  value={form.confirmPassword}
+                  onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
+                  className="input !py-1.5 !px-2.5 !text-[13px] sm:!text-sm pr-12"
+                  autoComplete="new-password"
+                  placeholder="Re-enter password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirm((v) => !v)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] sm:text-xs font-medium text-txt-gray hover:text-txt-black px-1 py-1"
+                  aria-label={showConfirm ? "Hide password" : "Show password"}
+                >
+                  {showConfirm ? "Hide" : "Show"}
+                </button>
+              </div>
+              {form.confirmPassword.length > 0 && (
+                <div className={`mt-0.5 text-[10px] ${passwordsMatch ? "text-green-700" : "text-red-600"}`}>
+                  {passwordsMatch ? "Passwords match." : "Passwords do not match."}
+                </div>
+              )}
+            </div>
+
+            {error && <div className="text-[11px] sm:text-xs text-red-600 bg-red-50 border border-red-100 rounded-lg px-2.5 py-1">{error}</div>}
+
+            <button type="submit" disabled={submitting} className="btn-primary w-full !py-2 text-sm">
+              {submitting ? "Creating account..." : "Sign up"}
+            </button>
+
+            <p className="text-center text-[11px] sm:text-xs text-txt-gray">
+              Already have an account? <Link to="/login" className="txt-link font-medium">Log in</Link>
+            </p>
+          </form>
+        </div>
       </div>
     </div>
   );
