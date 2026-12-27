@@ -22,6 +22,7 @@ import reportRoutes from "./reportRoutes.js";
 import adminRoutes from "./adminRoutes.js";
 import withdrawalRoutes from "./withdrawalRoutes.js";
 import messageRoutes from "./messageRoutes.js";
+import settingsRoutes from "./settingsRoutes.js";
 
 const apiRoutes = {
   auth: authRoutes,
@@ -48,6 +49,7 @@ const apiRoutes = {
   revenue: revenueRoutes,
   withdrawals: withdrawalRoutes,
   messages: messageRoutes,
+  settings: settingsRoutes,
 };
 
 export default apiRoutes;

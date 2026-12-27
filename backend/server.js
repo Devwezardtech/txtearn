@@ -105,6 +105,7 @@ app.use("/api/notifications", apiRoutes.notifications);
 app.use("/api/messages", apiRoutes.messages);
 app.use("/api/reports", apiRoutes.reports);
 app.use("/api/admin", apiRoutes.admin);
+app.use("/api/settings", apiRoutes.settings);
 
 // Socket.io connection handling (minimal presence)
 const onlineUsers = new Map(); // userId -> connection count
