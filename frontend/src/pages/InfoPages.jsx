@@ -91,7 +91,7 @@ export const AboutPage = () => (
 );
 
 export const PrivacyPolicyPage = () => (
-  <PageShell title="Privacy Policy" subtitle="Effective Date: Jan 01, 2027">
+  <PageShell title="Privacy Policy" subtitle="Effective Date: Dec 27, 2026">
     <P>TxtEarn ("we," "our," or "us") respects your privacy. This Privacy Policy explains how we collect, use, store, disclose, and protect personal information when you access or use our website and services.</P>
     <P>This policy applies to information collected through the TxtEarn website, accounts, and platform features.</P>
 
