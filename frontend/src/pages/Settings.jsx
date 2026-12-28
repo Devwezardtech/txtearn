@@ -14,14 +14,30 @@ const SettingsPage = () => {
   const [loading, setLoading] = useState(true);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const getThemeKey = (uid) => (uid ? `theme:${uid}` : "theme:guest");
   const [darkMode, setDarkMode] = useState(() => {
-    try { return localStorage.getItem("theme") === "dark"; } catch { return false; }
+    try {
+      const uid = user?._id || user?.id;
+      return localStorage.getItem(getThemeKey(uid)) === "dark";
+    } catch { return false; }
   });
+
+  useEffect(() => {
+    const uid = user?._id || user?.id;
+    const isDark = localStorage.getItem(getThemeKey(uid)) === "dark";
+    setDarkMode(isDark);
+    document.documentElement.classList.toggle("dark", isDark);
+  }, [user?._id, user?.id]);
 
   const toggleDarkMode = () => {
     const next = !darkMode;
+    const uid = user?._id || user?.id;
     setDarkMode(next);
-    try { localStorage.setItem("theme", next ? "dark" : "light"); } catch {}
+    try {
+      localStorage.setItem(getThemeKey(uid), next ? "dark" : "light");
+      // keep generic key in sync for fast initial paint on next load
+      localStorage.setItem("theme", next ? "dark" : "light");
+    } catch {}
     document.documentElement.classList.toggle("dark", next);
   };
 

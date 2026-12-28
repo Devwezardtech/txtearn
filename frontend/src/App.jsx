@@ -97,6 +97,27 @@ const App = () => {
   );
 
   useEffect(() => {
+    if (loading) return;
+    const uid = user?._id || user?.id;
+    const key = uid ? `theme:${uid}` : "theme:guest";
+    let isDark = false;
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved === "dark" || saved === "light") {
+        isDark = saved === "dark";
+      } else {
+        // fallback for existing users who had global theme before per-user setting
+        isDark = localStorage.getItem("theme") === "dark";
+        if (uid) localStorage.setItem(key, isDark ? "dark" : "light");
+      }
+      localStorage.setItem("theme", isDark ? "dark" : "light"); // sync fast-paint hint
+    } catch {
+      isDark = false;
+    }
+    document.documentElement.classList.toggle("dark", isDark);
+  }, [user?._id, user?.id, loading]);
+
+  useEffect(() => {
     const loadAdsConfig = async () => {
       try {
         const res = await api.get("/ads/config");
