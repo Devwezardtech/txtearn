@@ -570,26 +570,31 @@ export const getAdminTransactions = async (req, res, next) => {
 
 // GET /api/admin/config - Get all platform configuration
 // =====================
+const buildConfigResponse = (cfg) => ({
+  ...ADMIN_CONFIG,
+  minimumWithdrawalAmount: cfg.minimumWithdrawalAmount ?? ADMIN_CONFIG.minimumWithdrawalAmount,
+  payoutIntervalDays: cfg.payoutIntervalDays ?? 7,
+  adPayPer100kViewsUsd: cfg.adPayPer100kViewsUsd,
+  creatorSharePercent: cfg.creatorSharePercent,
+  platformSharePercent: cfg.platformSharePercent,
+  adsPreviewEnabled: !!cfg.adsPreviewEnabled,
+  boostStartingDailyBudget: cfg.boostStartingDailyBudget ?? ADMIN_CONFIG.boostStartingDailyBudget,
+  maxBoostedPostsPerDay: cfg.maxBoostedPostsPerDay ?? ADMIN_CONFIG.maxBoostedPostsPerDay,
+  siteWebsite: cfg.siteWebsite || "https://txtearn.com",
+  siteContactEmail: cfg.siteContactEmail || "textearn@gmail.com",
+  // DB-backed values (admin configurable, applied to all users)
+  freePostsPerWindow: cfg.freePostsPerWindow ?? ADMIN_CONFIG.freePostsPerWindow,
+  postCharacterLimit: cfg.postCharacterLimit ?? ADMIN_CONFIG.postCharacterLimit,
+  creatorRevenuePercent: cfg.creatorRevenuePercent ?? ADMIN_CONFIG.creatorRevenuePercent,
+  platformRevenuePercent: cfg.platformRevenuePercent ?? ADMIN_CONFIG.platformRevenuePercent,
+  readerRewardPoolPercent: cfg.readerRewardPoolPercent ?? ADMIN_CONFIG.readerRewardPoolPercent,
+});
+
 export const getPlatformConfig = async (req, res, next) => {
   try {
     let cfg = await PlatformConfig.findOne({ key: 'platform' });
     if (!cfg) cfg = await PlatformConfig.create({ key: 'platform' });
-    return res.json({
-      success: true,
-      config: {
-        ...ADMIN_CONFIG,
-        minimumWithdrawalAmount: cfg.minimumWithdrawalAmount ?? ADMIN_CONFIG.minimumWithdrawalAmount,
-        payoutIntervalDays: cfg.payoutIntervalDays ?? 7,
-        adPayPer100kViewsUsd: cfg.adPayPer100kViewsUsd,
-        creatorSharePercent: cfg.creatorSharePercent,
-        platformSharePercent: cfg.platformSharePercent,
-        adsPreviewEnabled: !!cfg.adsPreviewEnabled,
-        boostStartingDailyBudget: cfg.boostStartingDailyBudget ?? ADMIN_CONFIG.boostStartingDailyBudget,
-        maxBoostedPostsPerDay: cfg.maxBoostedPostsPerDay ?? ADMIN_CONFIG.maxBoostedPostsPerDay,
-        siteWebsite: cfg.siteWebsite || "https://txtearn.com",
-        siteContactEmail: cfg.siteContactEmail || "textearn@gmail.com",
-      },
-    });
+    return res.json({ success: true, config: buildConfigResponse(cfg) });
   } catch (err) {
     next(err);
   }
@@ -598,14 +603,38 @@ export const getPlatformConfig = async (req, res, next) => {
 // POST /api/admin/config - Update platform configuration
 export const updatePlatformConfig = async (req, res, next) => {
   try {
-    const { key, value } = req.body;
     let cfg = await PlatformConfig.findOne({ key: 'platform' });
     if (!cfg) cfg = await PlatformConfig.create({ key: 'platform' });
+
+    // Support bulk update (legacy/alternate form submits an object of values)
+    if (!req.body?.key && req.body && typeof req.body === 'object') {
+      const allowed = [
+        'freePostsPerWindow','postCharacterLimit','creatorRevenuePercent','platformRevenuePercent',
+        'readerRewardPoolPercent','minimumWithdrawalAmount','payoutIntervalDays','maxBoostedPostsPerDay','boostStartingDailyBudget'
+      ];
+      for (const k of allowed) {
+        if (req.body[k] !== undefined) {
+          const num = Number(req.body[k]);
+          if (Number.isFinite(num)) {
+            if (k === 'payoutIntervalDays' && ![7,15,30].includes(num)) continue;
+            if (k === 'postCharacterLimit') cfg[k] = Math.max(10, Math.floor(num));
+            else if (k === 'freePostsPerWindow') cfg[k] = Math.max(1, Math.floor(num));
+            else if (k === 'maxBoostedPostsPerDay') cfg[k] = Math.max(1, Math.floor(num));
+            else cfg[k] = num;
+            if (ADMIN_CONFIG[k] !== undefined) ADMIN_CONFIG[k] = cfg[k];
+          }
+        }
+      }
+      await cfg.save();
+      return res.json({ success: true, message: 'Configuration updated.', config: buildConfigResponse(cfg) });
+    }
+
+    const { key, value } = req.body;
 
     if (key === 'adsPreviewEnabled') {
       cfg.adsPreviewEnabled = !!value;
       await cfg.save();
-      return res.json({ success: true, message: 'Configuration updated.', config: { ...ADMIN_CONFIG, minimumWithdrawalAmount: cfg.minimumWithdrawalAmount ?? ADMIN_CONFIG.minimumWithdrawalAmount, payoutIntervalDays: cfg.payoutIntervalDays ?? 7, adPayPer100kViewsUsd: cfg.adPayPer100kViewsUsd, creatorSharePercent: cfg.creatorSharePercent, platformSharePercent: cfg.platformSharePercent, adsPreviewEnabled: !!cfg.adsPreviewEnabled, boostStartingDailyBudget: cfg.boostStartingDailyBudget ?? ADMIN_CONFIG.boostStartingDailyBudget, maxBoostedPostsPerDay: cfg.maxBoostedPostsPerDay ?? ADMIN_CONFIG.maxBoostedPostsPerDay } });
+      return res.json({ success: true, message: 'Configuration updated.', config: buildConfigResponse(cfg) });
     }
 
     if (key === 'minimumWithdrawalAmount' || key === 'payoutIntervalDays') {
@@ -615,8 +644,9 @@ export const updatePlatformConfig = async (req, res, next) => {
         return res.status(400).json({ success: false, message: 'Payout interval must be 7, 15, or 30 days.' });
       }
       cfg[key] = num;
+      if (ADMIN_CONFIG[key] !== undefined) ADMIN_CONFIG[key] = num;
       await cfg.save();
-      return res.json({ success: true, message: 'Configuration updated.', config: { ...ADMIN_CONFIG, minimumWithdrawalAmount: cfg.minimumWithdrawalAmount ?? ADMIN_CONFIG.minimumWithdrawalAmount, payoutIntervalDays: cfg.payoutIntervalDays ?? 7, adPayPer100kViewsUsd: cfg.adPayPer100kViewsUsd, creatorSharePercent: cfg.creatorSharePercent, platformSharePercent: cfg.platformSharePercent, adsPreviewEnabled: !!cfg.adsPreviewEnabled, boostStartingDailyBudget: cfg.boostStartingDailyBudget ?? ADMIN_CONFIG.boostStartingDailyBudget, maxBoostedPostsPerDay: cfg.maxBoostedPostsPerDay ?? ADMIN_CONFIG.maxBoostedPostsPerDay } });
+      return res.json({ success: true, message: 'Configuration updated.', config: buildConfigResponse(cfg) });
     }
 
     if (['adPayPer100kViewsUsd','creatorSharePercent','platformSharePercent'].includes(key)) {
@@ -629,7 +659,7 @@ export const updatePlatformConfig = async (req, res, next) => {
       if (key === 'creatorSharePercent') cfg.platformSharePercent = Math.max(0, 100 - num);
       if (key === 'platformSharePercent') cfg.creatorSharePercent = Math.max(0, 100 - num);
       await cfg.save();
-      return res.json({ success: true, message: 'Configuration updated.', config: { ...ADMIN_CONFIG, minimumWithdrawalAmount: cfg.minimumWithdrawalAmount ?? ADMIN_CONFIG.minimumWithdrawalAmount, payoutIntervalDays: cfg.payoutIntervalDays ?? 7, adPayPer100kViewsUsd: cfg.adPayPer100kViewsUsd, creatorSharePercent: cfg.creatorSharePercent, platformSharePercent: cfg.platformSharePercent, adsPreviewEnabled: !!cfg.adsPreviewEnabled, boostStartingDailyBudget: cfg.boostStartingDailyBudget ?? ADMIN_CONFIG.boostStartingDailyBudget, maxBoostedPostsPerDay: cfg.maxBoostedPostsPerDay ?? ADMIN_CONFIG.maxBoostedPostsPerDay } });
+      return res.json({ success: true, message: 'Configuration updated.', config: buildConfigResponse(cfg) });
     }
 
     if (key === 'boostStartingDailyBudget') {
@@ -638,7 +668,7 @@ export const updatePlatformConfig = async (req, res, next) => {
       cfg.boostStartingDailyBudget = num;
       ADMIN_CONFIG.boostStartingDailyBudget = num;
       await cfg.save();
-      return res.json({ success: true, message: 'Configuration updated.', config: { ...ADMIN_CONFIG, minimumWithdrawalAmount: cfg.minimumWithdrawalAmount ?? ADMIN_CONFIG.minimumWithdrawalAmount, payoutIntervalDays: cfg.payoutIntervalDays ?? 7, adPayPer100kViewsUsd: cfg.adPayPer100kViewsUsd, creatorSharePercent: cfg.creatorSharePercent, platformSharePercent: cfg.platformSharePercent, adsPreviewEnabled: !!cfg.adsPreviewEnabled, boostStartingDailyBudget: cfg.boostStartingDailyBudget ?? ADMIN_CONFIG.boostStartingDailyBudget, maxBoostedPostsPerDay: cfg.maxBoostedPostsPerDay ?? ADMIN_CONFIG.maxBoostedPostsPerDay } });
+      return res.json({ success: true, message: 'Configuration updated.', config: buildConfigResponse(cfg) });
     }
 
     if (key === 'maxBoostedPostsPerDay') {
@@ -647,7 +677,29 @@ export const updatePlatformConfig = async (req, res, next) => {
       cfg.maxBoostedPostsPerDay = Math.floor(num);
       ADMIN_CONFIG.maxBoostedPostsPerDay = Math.floor(num);
       await cfg.save();
-      return res.json({ success: true, message: 'Configuration updated.', config: { ...ADMIN_CONFIG, minimumWithdrawalAmount: cfg.minimumWithdrawalAmount ?? ADMIN_CONFIG.minimumWithdrawalAmount, payoutIntervalDays: cfg.payoutIntervalDays ?? 7, adPayPer100kViewsUsd: cfg.adPayPer100kViewsUsd, creatorSharePercent: cfg.creatorSharePercent, platformSharePercent: cfg.platformSharePercent, adsPreviewEnabled: !!cfg.adsPreviewEnabled, boostStartingDailyBudget: cfg.boostStartingDailyBudget ?? ADMIN_CONFIG.boostStartingDailyBudget, maxBoostedPostsPerDay: cfg.maxBoostedPostsPerDay ?? ADMIN_CONFIG.maxBoostedPostsPerDay } });
+      return res.json({ success: true, message: 'Configuration updated.', config: buildConfigResponse(cfg) });
+    }
+
+    // DB-backed admin settings (applied globally to all users)
+    if (['freePostsPerWindow','postCharacterLimit','creatorRevenuePercent','platformRevenuePercent','readerRewardPoolPercent'].includes(key)) {
+      const num = Number(value);
+      if (!Number.isFinite(num)) return res.status(400).json({ success: false, message: 'Invalid numeric value.' });
+      if (key === 'freePostsPerWindow' && (num < 1 || num > 50)) return res.status(400).json({ success: false, message: 'Free posts per window must be between 1 and 50.' });
+      if (key === 'postCharacterLimit' && (num < 10 || num > 5000)) return res.status(400).json({ success: false, message: 'Post character limit must be between 10 and 5000.' });
+      if (key === 'creatorRevenuePercent' && (num < 10 || num > 90)) return res.status(400).json({ success: false, message: 'Creator revenue % must be between 10 and 90.' });
+      if (key === 'platformRevenuePercent' && (num < 10 || num > 90)) return res.status(400).json({ success: false, message: 'Platform revenue % must be between 10 and 90.' });
+      if (key === 'readerRewardPoolPercent' && (num < 1 || num > 30)) return res.status(400).json({ success: false, message: 'Reader reward pool % must be between 1 and 30.' });
+
+      const normalized = (key === 'postCharacterLimit' || key === 'freePostsPerWindow') ? Math.floor(num) : num;
+      cfg[key] = normalized;
+      ADMIN_CONFIG[key] = normalized;
+
+      // Keep related percentages consistent when one side is changed
+      if (key === 'creatorRevenuePercent') cfg.platformRevenuePercent = Math.max(0, 100 - normalized);
+      if (key === 'platformRevenuePercent') cfg.creatorRevenuePercent = Math.max(0, 100 - normalized);
+
+      await cfg.save();
+      return res.json({ success: true, message: 'Configuration updated.', config: buildConfigResponse(cfg) });
     }
 
     if (key === "siteWebsite" || key === "siteContactEmail") {
@@ -660,28 +712,22 @@ export const updatePlatformConfig = async (req, res, next) => {
       }
       cfg[key] = str;
       await cfg.save();
-      return res.json({
-        success: true,
-        message: "Configuration updated.",
-        config: {
-          ...ADMIN_CONFIG,
-          minimumWithdrawalAmount: cfg.minimumWithdrawalAmount ?? ADMIN_CONFIG.minimumWithdrawalAmount,
-          payoutIntervalDays: cfg.payoutIntervalDays ?? 7,
-          adPayPer100kViewsUsd: cfg.adPayPer100kViewsUsd,
-          creatorSharePercent: cfg.creatorSharePercent,
-          platformSharePercent: cfg.platformSharePercent,
-          adsPreviewEnabled: !!cfg.adsPreviewEnabled,
-          boostStartingDailyBudget: cfg.boostStartingDailyBudget ?? ADMIN_CONFIG.boostStartingDailyBudget,
-          maxBoostedPostsPerDay: cfg.maxBoostedPostsPerDay ?? ADMIN_CONFIG.maxBoostedPostsPerDay,
-          siteWebsite: cfg.siteWebsite || "https://txtearn.com",
-          siteContactEmail: cfg.siteContactEmail || "textearn@gmail.com",
-        },
-      });
+      return res.json({ success: true, message: "Configuration updated.", config: buildConfigResponse(cfg) });
     }
 
     if (ADMIN_CONFIG[key] !== undefined) {
-      ADMIN_CONFIG[key] = value;
-      return res.json({ success: true, message: 'Configuration updated.', config: { ...ADMIN_CONFIG, minimumWithdrawalAmount: cfg.minimumWithdrawalAmount ?? ADMIN_CONFIG.minimumWithdrawalAmount, payoutIntervalDays: cfg.payoutIntervalDays ?? 7, adPayPer100kViewsUsd: cfg.adPayPer100kViewsUsd, creatorSharePercent: cfg.creatorSharePercent, platformSharePercent: cfg.platformSharePercent, adsPreviewEnabled: !!cfg.adsPreviewEnabled, boostStartingDailyBudget: cfg.boostStartingDailyBudget ?? ADMIN_CONFIG.boostStartingDailyBudget, maxBoostedPostsPerDay: cfg.maxBoostedPostsPerDay ?? ADMIN_CONFIG.maxBoostedPostsPerDay, siteWebsite: cfg.siteWebsite || "https://txtearn.com", siteContactEmail: cfg.siteContactEmail || "textearn@gmail.com" } });
+      // Persist to DB so config survives restarts and applies globally.
+      if (typeof ADMIN_CONFIG[key] === "number") {
+        const num = Number(value);
+        if (!Number.isFinite(num)) return res.status(400).json({ success: false, message: "Invalid numeric value." });
+        cfg[key] = num;
+        ADMIN_CONFIG[key] = num;
+      } else {
+        cfg[key] = value;
+        ADMIN_CONFIG[key] = value;
+      }
+      await cfg.save();
+      return res.json({ success: true, message: 'Configuration updated.', config: buildConfigResponse(cfg) });
     }
     return res.status(400).json({ success: false, message: 'Invalid configuration key.' });
   } catch (err) {

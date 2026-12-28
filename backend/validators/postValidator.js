@@ -9,8 +9,8 @@ export const createPostValidator = [
     .customSanitizer(sanitizeContent)
     .notEmpty()
     .withMessage("Content is required.")
-    .isLength({ max: 50 })
-    .withMessage("Content cannot exceed 50 characters."),
+    .isLength({ max: 5000 })
+    .withMessage("Content is too long."),
   body("mediaUrls")
     .optional()
     .isArray({ max: 4 })
@@ -23,6 +23,6 @@ export const updatePostValidator = [
     .customSanitizer(sanitizeContent)
     .notEmpty()
     .withMessage("Content is required.")
-    .isLength({ max: 50 })
-    .withMessage("Content cannot exceed 50 characters."),
+    .isLength({ max: 5000 })
+    .withMessage("Content is too long."),
 ];

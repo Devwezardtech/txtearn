@@ -3,13 +3,30 @@ import User from "../models/User.js";
 import Wallet from "../models/Wallet.js";
 import Transaction from "../models/Transaction.js";
 import Follow from "../models/Follow.js";
+import PlatformConfig from "../models/PlatformConfig.js";
 import { getIO } from "../config/socket.js";
 import { logger } from "../utils/logger.js";
 import { notifyUser } from "../utils/notify.js";
 
-const FREE_POSTS_PER_WINDOW = 5;
+const DEFAULT_FREE_POSTS_PER_WINDOW = 5;
+const DEFAULT_POST_CHARACTER_LIMIT = 50;
 const PAID_POST_COST = 10; // ₱10
 const CURRENCY = "PHP";
+
+const getPostSettings = async () => {
+  try {
+    const cfg = await PlatformConfig.findOne({ key: "platform" }).lean();
+    const freePostsPerWindow = Number.isFinite(Number(cfg?.freePostsPerWindow))
+      ? Math.max(1, Math.floor(Number(cfg.freePostsPerWindow)))
+      : DEFAULT_FREE_POSTS_PER_WINDOW;
+    const postCharacterLimit = Number.isFinite(Number(cfg?.postCharacterLimit))
+      ? Math.max(10, Math.floor(Number(cfg.postCharacterLimit)))
+      : DEFAULT_POST_CHARACTER_LIMIT;
+    return { freePostsPerWindow, postCharacterLimit };
+  } catch {
+    return { freePostsPerWindow: DEFAULT_FREE_POSTS_PER_WINDOW, postCharacterLimit: DEFAULT_POST_CHARACTER_LIMIT };
+  }
+};
 
 const getWindowStart = () => {
   const now = new Date();
@@ -27,18 +44,19 @@ export const createPost = async (req, res, next) => {
   try {
     const { content, mediaUrls = [] } = req.body;
     const userId = req.user.id;
+    const { freePostsPerWindow, postCharacterLimit } = await getPostSettings();
 
     if (!content || content.trim().length === 0) {
       return res.status(400).json({ success: false, message: "Content is required." });
     }
-    if (content.length > 50) {
-      return res.status(400).json({ success: false, message: "Content cannot exceed 50 characters." });
+    if (content.length > postCharacterLimit) {
+      return res.status(400).json({ success: false, message: `Content cannot exceed ${postCharacterLimit} characters.` });
     }
 
     const recentCount = await countRecentPosts(userId);
     let isPaid = false;
 
-    if (recentCount >= FREE_POSTS_PER_WINDOW) {
+    if (recentCount >= freePostsPerWindow) {
       // Paid post: require wallet balance
       const wallet = await Wallet.findOne({ user: userId });
       if (!wallet || wallet.balance < PAID_POST_COST) {
@@ -170,8 +188,9 @@ export const updatePost = async (req, res, next) => {
       return res.status(403).json({ success: false, message: "Not authorized to edit this post." });
     }
     if (content) {
-      if (content.length > 50) {
-        return res.status(400).json({ success: false, message: "Content cannot exceed 50 characters." });
+      const { postCharacterLimit } = await getPostSettings();
+      if (content.length > postCharacterLimit) {
+        return res.status(400).json({ success: false, message: `Content cannot exceed ${postCharacterLimit} characters.` });
       }
       post.content = content.trim();
     }
@@ -204,13 +223,15 @@ export const deletePost = async (req, res, next) => {
 export const getPostCostInfo = async (req, res, next) => {
   try {
     const userId = req.user.id;
+    const { freePostsPerWindow, postCharacterLimit } = await getPostSettings();
     const recentCount = await countRecentPosts(userId);
-    const freeRemaining = Math.max(0, FREE_POSTS_PER_WINDOW - recentCount);
-    const isPaid = recentCount >= FREE_POSTS_PER_WINDOW;
+    const freeRemaining = Math.max(0, freePostsPerWindow - recentCount);
+    const isPaid = recentCount >= freePostsPerWindow;
 
     return res.json({
       success: true,
-      freePostsPerWindow: FREE_POSTS_PER_WINDOW,
+      freePostsPerWindow,
+      postCharacterLimit,
       postsUsedInWindow: recentCount,
       freeRemaining,
       nextPostCost: isPaid ? PAID_POST_COST : 0,

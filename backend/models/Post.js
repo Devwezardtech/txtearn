@@ -12,7 +12,7 @@ const postSchema = new mongoose.Schema(
       type: String,
       required: [true, "Content is required"],
       trim: true,
-      maxlength: [50, "Content cannot exceed 50 characters"],
+      maxlength: [5000, "Content is too long"],
     },
     mediaUrls: {
       type: [String],

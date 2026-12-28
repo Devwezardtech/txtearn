@@ -539,7 +539,7 @@ const AdminDashboard = () => {
                 defaultValue={adConfig.postCharacterLimit}
                 className="txt-input"
                 min="10"
-                max="200"
+                max="5000"
               />
             </div>
             <div>
@@ -828,7 +828,7 @@ const AdminDashboard = () => {
               <input
                 type="number"
                 id="freePosts"
-                value={adConfig.freePostsPerWindow}
+                defaultValue={adConfig.freePostsPerWindow}
                 className="txt-input"
                 min="1"
                 max="50"
@@ -839,10 +839,10 @@ const AdminDashboard = () => {
               <input
                 type="number"
                 id="postChars"
-                value={adConfig.postCharacterLimit}
+                defaultValue={adConfig.postCharacterLimit}
                 className="txt-input"
                 min="10"
-                max="200"
+                max="5000"
               />
             </div>
             <div>
@@ -850,7 +850,7 @@ const AdminDashboard = () => {
               <input
                 type="number"
                 id="creatorPct"
-                value={adConfig.creatorRevenuePercent}
+                defaultValue={adConfig.creatorRevenuePercent}
                 className="txt-input"
                 min="10"
                 max="90"
@@ -861,7 +861,7 @@ const AdminDashboard = () => {
               <input
                 type="number"
                 id="platformPct"
-                value={adConfig.platformRevenuePercent}
+                defaultValue={adConfig.platformRevenuePercent}
                 className="txt-input"
                 min="10"
                 max="90"
@@ -874,7 +874,7 @@ const AdminDashboard = () => {
               <input
                 type="number"
                 id="rewardPct"
-                value={adConfig.readerRewardPoolPercent}
+                defaultValue={adConfig.readerRewardPoolPercent}
                 className="txt-input"
                 min="1"
                 max="30"
@@ -885,7 +885,7 @@ const AdminDashboard = () => {
               <input
                 type="number"
                 id="minWithdraw"
-                value={adConfig.minimumWithdrawalAmount}
+                defaultValue={adConfig.minimumWithdrawalAmount}
                 className="txt-input"
                 step="0.01"
                 min="0.50"
@@ -896,7 +896,7 @@ const AdminDashboard = () => {
               <input
                 type="number"
                 id="maxBoost"
-                value={adConfig.maxBoostedPostsPerDay}
+                defaultValue={adConfig.maxBoostedPostsPerDay}
                 className="txt-input"
                 min="1"
                 max="20"
@@ -907,7 +907,7 @@ const AdminDashboard = () => {
               <input
                 type="number"
                 id="boostBudget"
-                value={adConfig.boostStartingDailyBudget}
+                defaultValue={adConfig.boostStartingDailyBudget}
                 className="txt-input"
                 step="any"
                 min="0"
@@ -920,7 +920,7 @@ const AdminDashboard = () => {
               <input
                 type="number"
                 id="missionMin"
-                value={adConfig.missionTargetMin}
+                defaultValue={adConfig.missionTargetMin}
                 className="txt-input"
                 min="1"
                 max="50"
@@ -931,7 +931,7 @@ const AdminDashboard = () => {
               <input
                 type="number"
                 id="missionMax"
-                value={adConfig.missionTargetMax}
+                defaultValue={adConfig.missionTargetMax}
                 className="txt-input"
                 min="1"
                 max="200"

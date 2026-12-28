@@ -13,6 +13,12 @@ const platformConfigSchema = new mongoose.Schema(
     maxBoostedPostsPerDay: { type: Number, default: 5 },
     siteWebsite: { type: String, default: "https://txtearn.com" },
     siteContactEmail: { type: String, default: "textearn@gmail.com" },
+    // Admin-editable platform settings (DB-backed; defaults match legacy behavior)
+    freePostsPerWindow: { type: Number, default: 5 },
+    postCharacterLimit: { type: Number, default: 50 },
+    creatorRevenuePercent: { type: Number, default: 60 },
+    platformRevenuePercent: { type: Number, default: 40 },
+    readerRewardPoolPercent: { type: Number, default: 10 },
   },
   { timestamps: true }
 );

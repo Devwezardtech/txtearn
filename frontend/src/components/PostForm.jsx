@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 
@@ -7,8 +7,23 @@ const PostForm = ({ onPostCreated, costInfo }) => {
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [limitInfo, setLimitInfo] = useState(costInfo || null);
 
-  const maxLen = 50;
+  useEffect(() => {
+    if (costInfo?.postCharacterLimit) {
+      setLimitInfo(costInfo);
+      return;
+    }
+    let mounted = true;
+    api.get("/posts/cost-info").then((res) => {
+      if (mounted && res.data) setLimitInfo(res.data);
+    }).catch(() => {});
+    return () => { mounted = false; };
+  }, [costInfo?.postCharacterLimit, costInfo?.freePostsPerWindow]);
+
+  const maxLen = Number((limitInfo || costInfo)?.postCharacterLimit) > 0
+    ? Number((limitInfo || costInfo).postCharacterLimit)
+    : 50;
   const remaining = maxLen - content.length;
 
   const handleSubmit = async (e) => {
@@ -52,7 +67,7 @@ const PostForm = ({ onPostCreated, costInfo }) => {
           />
         </div>
         <div className="flex justify-between items-center text-xs text-txt-gray">
-          <span>{costInfo && costInfo.nextPostCost > 0 ? <span className="text-red-600 font-semibold">₱{costInfo.nextPostCost} post fee applies</span> : ""}</span>
+          <span>{(limitInfo || costInfo) && (limitInfo || costInfo).nextPostCost > 0 ? <span className="text-red-600 font-semibold">₱{(limitInfo || costInfo).nextPostCost} post fee applies</span> : ""}</span>
           <button
             type="submit"
             disabled={submitting || content.trim().length === 0 || remaining < 0}
