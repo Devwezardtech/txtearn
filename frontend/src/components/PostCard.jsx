@@ -700,7 +700,7 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
   if (deleted) return null;
 
   return (
-    <article className="bg-white p-4 space-y-3 border-b border-txt-light">
+    <article className="bg-white px-6 py-12 space-y-3 border-b border-txt-border">
       <header className="flex items-center gap-2">
         <Link to={user._id ? `/profile/${user._id}` : "/profile"} className="flex items-center gap-2 min-w-0">
           <div className="relative shrink-0">
@@ -729,8 +729,8 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
             disabled={followBusy}
             className={`ml-auto shrink-0 rounded-full px-3 py-1 text-xs font-medium border transition disabled:opacity-60 ${
               following
-                ? "border-txt-gray text-txt-dark hover:bg-txt-light"
-                : "bg-txt-black text-white border-txt-black hover:opacity-90"
+                ? "border-txt-border text-txt-dark bg-transparent hover:bg-txt-light"
+                : "bg-slate-700 text-white border-slate-700 hover:bg-slate-600 dark:bg-[#2F3336] dark:text-[#E7E9EA] dark:border-[#2F3336] dark:hover:bg-[#3a3f44]"
             }`}
             aria-pressed={!!following}
             aria-label={following ? `Unfollow ${user.username || "user"}` : `Follow ${user.username || "user"}`}

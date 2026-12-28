@@ -14,6 +14,16 @@ const SettingsPage = () => {
   const [loading, setLoading] = useState(true);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
+  const [darkMode, setDarkMode] = useState(() => {
+    try { return localStorage.getItem("theme") === "dark"; } catch { return false; }
+  });
+
+  const toggleDarkMode = () => {
+    const next = !darkMode;
+    setDarkMode(next);
+    try { localStorage.setItem("theme", next ? "dark" : "light"); } catch {}
+    document.documentElement.classList.toggle("dark", next);
+  };
 
   useEffect(() => {
     setLoading(false);
@@ -52,6 +62,27 @@ const SettingsPage = () => {
           {successMessage}
         </div>
       )}
+
+      {/* Appearance / Dark Mode */}
+      <div className="txt-card p-6 mb-8">
+        <h3 className="text-sm font-semibold text-txt-black uppercase tracking-wider mb-3">Appearance</h3>
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <div className="font-medium text-txt-black text-sm">Dark mode</div>
+            <p className="text-sm text-txt-gray mt-1">Switch between light and dark theme.</p>
+          </div>
+          <button
+            type="button"
+            onClick={toggleDarkMode}
+            className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors ${darkMode ? "bg-brand-accent" : "bg-gray-300"}`}
+            aria-pressed={darkMode}
+            aria-label="Toggle dark mode"
+            title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+          >
+            <span className={`inline-block h-5 w-5 transform rounded-full shadow transition-transform ${darkMode ? "translate-x-6" : "translate-x-1"}`} style={{ backgroundColor: "#fff" }} />
+          </button>
+        </div>
+      </div>
 
       {/* Change Password Section */}
       <div className="txt-card p-6 mb-8">

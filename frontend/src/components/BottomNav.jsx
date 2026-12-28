@@ -65,7 +65,7 @@ const BottomNav = () => {
           aria-label={createOpen ? "Close create post" : "Create post"}
           title={createOpen ? "Close" : "Create post"}
         >
-          <span className="w-14 h-14 rounded-full bg-txt-black text-white flex items-center justify-center shadow-txt-md border-4 border-white">
+          <span className="w-14 h-14 rounded-full bg-txt-black text-txt-white flex items-center justify-center shadow-txt-md border-4 border-white">
             {createOpen ? (
               <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
                 <path d="M6 6l12 12M18 6 6 18" />

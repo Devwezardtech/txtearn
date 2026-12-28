@@ -44,7 +44,7 @@ const Sidebar = () => {
                   to={item.path}
                   className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                     active
-                      ? "bg-txt-black text-white"
+                      ? "bg-txt-black text-txt-white"
                       : "text-txt-dark hover:bg-txt-light"
                   }`}
                 >

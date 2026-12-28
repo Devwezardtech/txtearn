@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: "class",
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
@@ -8,17 +9,17 @@ export default {
     extend: {
       colors: {
         txt: {
-          black: "#0F172A",      // primary dark
-          white: "#FFFFFF",
-          gray: "#64748B",       // slate-500
-          light: "#F8FAFC",      // slate-50
-          dark: "#0F172A",       // slate-900
-          border: "#E2E8F0",     // slate-200
+          black: "rgb(var(--txt-black) / <alpha-value>)",
+          white: "rgb(var(--txt-white) / <alpha-value>)",
+          gray: "rgb(var(--txt-gray) / <alpha-value>)",
+          light: "rgb(var(--txt-light) / <alpha-value>)",
+          dark: "rgb(var(--txt-dark) / <alpha-value>)",
+          border: "rgb(var(--txt-border) / <alpha-value>)",
         },
         brand: {
-          primary: "#0F172A",    // slate-900
-          accent: "#0EA5E9",     // sky-500 — distinct brand blue
-          accentHover: "#0284C7", // sky-600
+          primary: "rgb(var(--txt-black) / <alpha-value>)",
+          accent: "#0EA5E9",
+          accentHover: "#0284C7",
         },
         success: "#10B981",
         warning: "#F59E0B",

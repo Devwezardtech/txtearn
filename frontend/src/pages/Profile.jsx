@@ -235,7 +235,7 @@ const Profile = () => {
     <div className="max-w-xl mx-auto px-4 py-8">
       <div className="card p-0 mb-8 relative border-txt-border">
         {/* Cover */}
-        <div className="h-28 sm:h-36 bg-gradient-to-r from-gray-200 to-gray-100 overflow-hidden rounded-t-xl">
+        <div className="h-28 sm:h-36 bg-gradient-to-r from-gray-200 to-gray-100 dark:from-[#16181C] dark:to-[#1D1F23] overflow-hidden rounded-t-xl">
           {user.coverPhoto ? (
             <img
               src={user.coverPhoto}
@@ -250,7 +250,7 @@ const Profile = () => {
             <button
               type="button"
               onClick={() => setAccountMenuOpen((v) => !v)}
-              className="inline-flex items-center justify-center w-10 h-10 rounded-full border border-txt-light bg-white/95 text-txt-black hover:bg-white transition shadow-sm"
+              className="inline-flex items-center justify-center w-10 h-10 rounded-full border border-txt-border bg-white/95 text-txt-black hover:bg-white transition shadow-sm"
               aria-label={accountMenuOpen ? "Close account menu" : "Open account menu"}
               aria-expanded={accountMenuOpen}
               aria-haspopup="menu"
@@ -262,7 +262,7 @@ const Profile = () => {
 
             {accountMenuOpen && (
               <div
-                className="absolute right-0 top-12 w-56 bg-white border border-txt-light rounded-xl shadow-txt-lg z-30 py-2"
+                className="absolute right-0 top-12 w-56 bg-white border border-txt-border rounded-xl shadow-txt-lg z-30 py-2"
                 role="menu"
                 aria-label="Account menu"
               >
@@ -281,7 +281,7 @@ const Profile = () => {
                     <span>{item.label}</span>
                   </Link>
                 ))}
-                <div className="my-1 border-t border-txt-light" />
+                <div className="my-1 border-t border-txt-border" />
                 <div className="px-4 py-2 text-xs font-semibold text-txt-gray uppercase tracking-wider">
                   Info
                 </div>
@@ -303,7 +303,7 @@ const Profile = () => {
                     {item.label}
                   </Link>
                 ))}
-                <div className="my-1 border-t border-txt-light" />
+                <div className="my-1 border-t border-txt-border" />
                 {authUser ? (
                   <button
                     type="button"
@@ -405,7 +405,7 @@ const Profile = () => {
                   onClick={() => setProfileView((v) => (v === "monetization" ? "content" : "monetization"))}
                   className={`rounded-full px-4 py-1.5 text-sm font-medium border transition ${
                     profileView === "monetization"
-                      ? "bg-txt-black text-white border-txt-black"
+                      ? "bg-txt-black text-txt-white border-txt-black"
                       : "border-txt-gray text-txt-dark hover:bg-txt-light"
                   }`}
                 >
@@ -422,7 +422,7 @@ const Profile = () => {
                   className={`rounded-full px-4 py-1.5 text-sm font-medium border transition disabled:opacity-60 ${
                     following
                       ? "border-txt-gray text-txt-dark hover:bg-txt-light"
-                      : "bg-txt-black text-white border-txt-black hover:opacity-90"
+                      : "bg-txt-black text-txt-white border-txt-black hover:opacity-90"
                   }`}
                 >
                   {followBusy ? "..." : following ? "Following" : "Follow"}
@@ -442,7 +442,7 @@ const Profile = () => {
 
       {profileView === "connections" ? (
         <div>
-          <div className="mb-4 border-b border-txt-light pb-3">
+          <div className="mb-4 border-b border-txt-border pb-3">
             <div className="flex items-center gap-3">
               <button
                 type="button"
@@ -475,7 +475,7 @@ const Profile = () => {
                 const busy = !!followBusyById[uid];
                 const name = u.displayName || u.username || "User";
                 return (
-                  <div key={uid} className="flex items-center gap-3 py-3 border-b border-txt-light">
+                  <div key={uid} className="flex items-center gap-3 py-3 border-b border-txt-border">
                     <button
                       type="button"
                       onClick={() => navigate(`/profile/${uid}`)}
@@ -483,9 +483,9 @@ const Profile = () => {
                       aria-label={`Open ${name} profile`}
                     >
                       {u.avatar ? (
-                        <img src={u.avatar} alt={name} className="w-10 h-10 rounded-full object-cover border border-txt-light bg-white" />
+                        <img src={u.avatar} alt={name} className="w-10 h-10 rounded-full object-cover border border-txt-border bg-white" />
                       ) : (
-                        <div className="w-10 h-10 rounded-full border border-txt-light bg-gray-200 flex items-center justify-center text-sm font-semibold text-txt-dark">
+                        <div className="w-10 h-10 rounded-full border border-txt-border bg-gray-200 flex items-center justify-center text-sm font-semibold text-txt-dark">
                           {name.charAt(0).toUpperCase()}
                         </div>
                       )}
@@ -506,7 +506,7 @@ const Profile = () => {
                         className={`rounded-full px-4 py-1.5 text-sm font-medium border transition disabled:opacity-60 shrink-0 ${
                           isFollowingUser
                             ? "border-txt-gray text-txt-dark hover:bg-txt-light"
-                            : "bg-txt-black text-white border-txt-black hover:opacity-90"
+                            : "bg-txt-black text-txt-white border-txt-black hover:opacity-90"
                         }`}
                       >
                         {busy ? "..." : isFollowingUser ? "Following" : "Follow"}
@@ -520,7 +520,7 @@ const Profile = () => {
         </div>
       ) : profileView === "content" ? (
         <>
-          <div className="mb-4 border-b border-txt-light">
+          <div className="mb-4 border-b border-txt-border">
             <div className="flex items-center gap-5">
               {[
                 { key: "posts", label: "Posts" },
@@ -581,7 +581,7 @@ const Profile = () => {
         </>
       ) : (
         <>
-          <div className="mb-4 border-b border-txt-light">
+          <div className="mb-4 border-b border-txt-border">
             <div className="flex items-center gap-5">
               {[
                 { key: "earnings", label: "Earnings" },

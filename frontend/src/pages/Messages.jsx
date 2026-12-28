@@ -302,7 +302,7 @@ const MessagesPage = () => {
                     const mine = String(m.from) === String(user?._id);
                     return (
                       <div key={m._id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-                        <div className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-3 text-sm shadow-sm ${mine ? "bg-txt-black text-white rounded-br-md" : "bg-white text-txt-black rounded-bl-md"}`}>
+                        <div className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-3 text-sm shadow-sm ${mine ? "bg-txt-black text-txt-white rounded-br-md" : "bg-white text-txt-black rounded-bl-md"}`}>
                           <div className="whitespace-pre-wrap break-words leading-relaxed">{m.content}</div>
                           <div className={`text-[10px] mt-2 ${mine ? "text-white/70 text-right" : "text-txt-gray"}`}>{fmtTime(m.createdAt)}</div>
                         </div>

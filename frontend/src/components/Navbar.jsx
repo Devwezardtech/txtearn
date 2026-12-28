@@ -12,7 +12,7 @@ const Navbar = () => {
       <div className="max-w-4xl mx-auto px-4">
         <div className="flex items-center justify-between h-16">
           <Link to="/" className="flex items-center gap-2 font-bold text-xl text-txt-black">
-            <span className="font-mono text-xs bg-txt-black text-white px-1.5 rounded">TXT</span>
+            <span className="font-mono text-xs bg-txt-black text-txt-white px-1.5 rounded">TXT</span>
             TxtEarn
           </Link>
 
@@ -22,7 +22,7 @@ const Navbar = () => {
               <Link
                 to="/"
                 className={`px-3 py-2 rounded-full text-sm font-medium transition ${
-                  isActive("/") ? "bg-txt-black text-white" : "text-txt-gray hover:bg-txt-light"
+                  isActive("/") ? "bg-txt-black text-txt-white" : "text-txt-gray hover:bg-txt-light"
                 }`}
               >
                 Home
@@ -32,7 +32,7 @@ const Navbar = () => {
                   <Link
                     to="/profile"
                     className={`px-3 py-2 rounded-full text-sm font-medium transition ${
-                      isActive("/profile") ? "bg-txt-black text-white" : "text-txt-gray hover:bg-txt-light"
+                      isActive("/profile") ? "bg-txt-black text-txt-white" : "text-txt-gray hover:bg-txt-light"
                     }`}
                   >
                     Profile

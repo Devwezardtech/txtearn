@@ -215,7 +215,7 @@ const EarningsPage = () => {
                 key={r.key}
                 type="button"
                 onClick={() => setViewsRange(r.key)}
-                className={`px-2 py-1 text-[11px] rounded border ${viewsRange === r.key ? "bg-txt-black text-white border-txt-black" : "bg-white text-txt-gray border-txt-light"}`}
+                className={`px-2 py-1 text-[11px] rounded border ${viewsRange === r.key ? "bg-txt-black text-txt-white border-txt-black" : "bg-white text-txt-gray border-txt-light"}`}
               >
                 {r.label}
               </button>

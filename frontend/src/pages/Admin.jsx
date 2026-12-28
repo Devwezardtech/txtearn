@@ -197,7 +197,7 @@ const AdminDashboard = () => {
                   key={r.key}
                   type="button"
                   onClick={() => setAdsRange(r.key)}
-                  className={`px-2 py-1 text-[11px] rounded border ${adsRange === r.key ? "bg-txt-black text-white border-txt-black" : "bg-white text-txt-gray border-txt-light"}`}
+                  className={`px-2 py-1 text-[11px] rounded border ${adsRange === r.key ? "bg-txt-black text-txt-white border-txt-black" : "bg-white text-txt-gray border-txt-light"}`}
                 >
                   {r.label}
                 </button>
@@ -439,7 +439,7 @@ const AdminDashboard = () => {
           <button
             type="button"
             onClick={toggleAdsPreview}
-            className={`px-4 py-2 rounded-md text-sm font-medium border ${adsPreviewEnabled ? "bg-txt-black text-white border-txt-black" : "bg-white text-txt-black border-txt-light"}`}
+            className={`px-4 py-2 rounded-md text-sm font-medium border ${adsPreviewEnabled ? "bg-txt-black text-txt-white border-txt-black" : "bg-white text-txt-black border-txt-light"}`}
           >
             {adsPreviewEnabled ? "Preview ON" : "Preview OFF"}
           </button>

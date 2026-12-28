@@ -3,6 +3,70 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --txt-black: 15 23 42;
+    --txt-white: 255 255 255;
+    --txt-gray: 100 116 139;
+    --txt-light: 248 250 252;
+    --txt-dark: 15 23 42;
+    --txt-border: 226 232 240;
+  }
+  .dark {
+    /* X-like dark theme */
+    --txt-black: 231 233 234;   /* primary text */
+    --txt-white: 0 0 0;         /* surfaces/cards */
+    --txt-gray: 113 118 123;    /* secondary text */
+    --txt-light: 0 0 0;         /* page background */
+    --txt-dark: 231 233 234;    /* body text */
+    --txt-border: 47 51 54;     /* borders */
+    color-scheme: dark;
+  }
+
+  /* Dark mode compatibility for common hardcoded utilities (X-like) */
+  .dark .bg-white { background-color: rgb(0 0 0 / var(--tw-bg-opacity, 1)) !important; }
+  .dark .bg-white\/95 { background-color: rgb(0 0 0 / 0.95) !important; }
+  .dark .bg-white\/90 { background-color: rgb(0 0 0 / 0.90) !important; }
+  .dark .bg-white\/80 { background-color: rgb(0 0 0 / 0.80) !important; }
+  .dark .border-white { border-color: rgb(0 0 0 / var(--tw-border-opacity, 1)) !important; }
+  .dark .bg-gray-50 { background-color: rgb(22 24 28 / var(--tw-bg-opacity, 1)) !important; }
+  .dark .bg-gray-100 { background-color: rgb(22 24 28 / var(--tw-bg-opacity, 1)) !important; }
+  .dark .bg-gray-200 { background-color: rgb(47 51 54 / var(--tw-bg-opacity, 1)) !important; }
+  .dark .bg-gray-300 { background-color: rgb(62 65 68 / var(--tw-bg-opacity, 1)) !important; }
+  .dark .bg-slate-50, .dark .bg-slate-100 { background-color: rgb(22 24 28 / var(--tw-bg-opacity, 1)) !important; }
+  .dark .bg-slate-200 { background-color: rgb(47 51 54 / var(--tw-bg-opacity, 1)) !important; }
+  .dark .text-gray-500, .dark .text-gray-600, .dark .text-gray-700 { color: rgb(113 118 123 / var(--tw-text-opacity, 1)) !important; }
+  .dark .text-gray-900, .dark .text-black { color: rgb(231 233 234 / var(--tw-text-opacity, 1)) !important; }
+  .dark .border-gray-100, .dark .border-gray-200, .dark .border-gray-300 { border-color: rgb(47 51 54 / var(--tw-border-opacity, 1)) !important; }
+  .dark .border-slate-200, .dark .border-slate-300 { border-color: rgb(47 51 54 / var(--tw-border-opacity, 1)) !important; }
+  .dark .border-txt-light { border-color: rgb(47 51 54 / var(--tw-border-opacity, 1)) !important; }
+  .dark .hover\:bg-gray-50:hover, .dark .hover\:bg-gray-100:hover, .dark .hover\:bg-slate-50:hover { background-color: rgb(22 24 28 / var(--tw-bg-opacity, 1)) !important; }
+  .dark .hover\:bg-txt-light:hover { background-color: rgb(22 24 28 / var(--tw-bg-opacity, 1)) !important; }
+  .dark .bg-black\/40 { background-color: rgb(91 112 131 / 0.4) !important; }
+  .dark .bg-red-50 { background-color: rgb(40 15 18 / 1) !important; }
+  .dark .bg-amber-50 { background-color: rgb(42 33 10 / 1) !important; }
+  .dark .bg-green-50 { background-color: rgb(10 35 20 / 1) !important; }
+  .dark .bg-blue-50 { background-color: rgb(10 25 45 / 1) !important; }
+  .dark .text-red-700, .dark .text-red-800 { color: rgb(244 120 120 / 1) !important; }
+  .dark .text-amber-700, .dark .text-amber-800 { color: rgb(255 212 102 / 1) !important; }
+  .dark .text-green-700 { color: rgb(100 210 140 / 1) !important; }
+  .dark .text-blue-700 { color: rgb(120 170 255 / 1) !important; }
+  .dark .border-red-100, .dark .border-red-200 { border-color: rgb(80 30 35 / 1) !important; }
+  .dark .border-amber-100 { border-color: rgb(80 65 20 / 1) !important; }
+  .dark .border-green-100 { border-color: rgb(30 70 45 / 1) !important; }
+  .dark .border-blue-100 { border-color: rgb(30 55 90 / 1) !important; }
+  .dark input, .dark textarea, .dark select {
+    color: rgb(231 233 234 / 1);
+    background-color: rgb(0 0 0 / 1);
+    border-color: rgb(47 51 54 / 1);
+  }
+  .dark input::placeholder, .dark textarea::placeholder { color: rgb(113 118 123 / 1); }
+  .dark .txt-nav-item-active { color: rgb(15 20 25); background-color: rgb(231 233 234 / 1); }
+  .dark .txt-nav-item-active svg { color: rgb(15 20 25); }
+  .dark .txt-card, .dark .card { background-color: rgb(0 0 0 / 1); border-color: rgb(47 51 54 / 1); }
+  .dark .btn-primary, .dark .txt-btn-primary { color: rgb(15 20 25); }
+  .dark .btn-outline, .dark .txt-btn-outline { background-color: rgb(0 0 0 / 1); border-color: rgb(83 100 113 / 1); color: rgb(231 233 234 / 1); }
+  .dark .txt-modal, .dark .txt-dropdown { background-color: rgb(0 0 0 / 1); border-color: rgb(47 51 54 / 1); }
+  .dark .shadow-sm, .dark .shadow, .dark .shadow-md, .dark .shadow-lg { box-shadow: none; }
   html {
     scroll-behavior: smooth;
   }
@@ -36,7 +100,7 @@
     @apply px-4 py-2 rounded-full font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none;
   }
   .btn-primary {
-    @apply btn bg-txt-black text-white focus:ring-txt-black;
+    @apply btn bg-txt-black text-txt-white focus:ring-txt-black;
   }
   .btn-outline {
     @apply btn border border-txt-gray text-txt-dark bg-white focus:ring-txt-black;
@@ -86,7 +150,7 @@
     @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-60 disabled:pointer-events-none;
   }
   .txt-btn-primary {
-    @apply txt-btn bg-txt-black text-white focus:ring-txt-black;
+    @apply txt-btn bg-txt-black text-txt-white focus:ring-txt-black;
   }
   .txt-btn-primary:hover:not(:disabled) {
     @apply bg-gray-800;
@@ -140,7 +204,7 @@
     @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-medium uppercase tracking-wider;
   }
   .txt-badge-primary {
-    @apply txt-badge bg-txt-black text-white;
+    @apply txt-badge bg-txt-black text-txt-white;
   }
   .txt-badge-sponsored {
     @apply txt-badge bg-amber-50 text-amber-700 border border-amber-100;

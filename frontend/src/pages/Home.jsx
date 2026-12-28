@@ -169,7 +169,7 @@ const Home = () => {
   ];
 
   return (
-    <div className="max-w-2xl mx-auto px-4 pt-[46px] pb-6">
+    <div className="max-w-2xl mx-auto px-0 pt-[46px] pb-6">
       {searchOpen && (
         <div className="fixed inset-0 z-50 bg-black/30 flex items-start justify-center px-4 pt-16 sm:pt-24" onMouseDown={(e) => { if (e.target === e.currentTarget) closeSearch(); }}>
           <div className="w-full max-w-xl bg-white rounded-xl border border-txt-border shadow-txt-lg overflow-hidden" role="dialog" aria-modal="true" aria-label="Search">
@@ -262,7 +262,7 @@ const Home = () => {
       )}
 
 
-      <div className={`fixed top-0 lg:top-16 left-0 right-0 z-40 bg-white/95 backdrop-blur border-b border-txt-light ${showFeedTabs ? "translate-y-0" : "-translate-y-full"}`}>
+      <div className={`fixed top-0 lg:top-16 left-0 right-0 z-40 bg-txt-white/95 backdrop-blur border-b border-txt-border ${showFeedTabs ? "translate-y-0" : "-translate-y-full"}`}>
         <div className="max-w-2xl mx-auto px-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-5 overflow-x-auto whitespace-nowrap min-w-0">
