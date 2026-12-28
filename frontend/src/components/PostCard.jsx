@@ -157,11 +157,21 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
   const [commentText, setCommentText] = useState("");
   const [replyTo, setReplyTo] = useState(null);
   const [commentBusy, setCommentBusy] = useState(false);
+  const [editingCommentId, setEditingCommentId] = useState(null);
+  const [editingCommentText, setEditingCommentText] = useState("");
+  const [commentActionBusyId, setCommentActionBusyId] = useState(null);
   const [actionError, setActionError] = useState("");
   const [boostOpen, setBoostOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const [savingImage, setSavingImage] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editContent, setEditContent] = useState(post.content || "");
+  const [editBusy, setEditBusy] = useState(false);
+  const [deleted, setDeleted] = useState(false);
+  const [localContent, setLocalContent] = useState(post.content || "");
+  const [confirmAction, setConfirmAction] = useState(null); // { type: 'post'|'comment', id, parentId? }
 
   const initialFollow = (typeof post.userFollowing === "boolean")
     ? post.userFollowing
@@ -288,6 +298,46 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
 
   const shareUrl = `${window.location.origin}/post/${post._id}`;
 
+  const handleDeletePost = async () => {
+    if (!isOwnPost || editBusy) return;
+    setConfirmAction({ type: "post", id: post._id });
+  };
+
+  const confirmDeletePost = async () => {
+    if (!isOwnPost || editBusy) return;
+    setEditBusy(true);
+    setActionError("");
+    try {
+      await api.delete(`/posts/${post._id}`);
+      setDeleted(true);
+      setMenuOpen(false);
+      setConfirmAction(null);
+    } catch (err) {
+      setActionError(err.response?.data?.message || "Could not delete post.");
+    } finally {
+      setEditBusy(false);
+    }
+  };
+
+  const handleSaveEdit = async () => {
+    if (!isOwnPost || editBusy) return;
+    const next = (editContent || "").trim();
+    if (!next) { setActionError("Post content is required."); return; }
+    setEditBusy(true);
+    setActionError("");
+    try {
+      const res = await api.put(`/posts/${post._id}`, { content: next });
+      const updated = res.data?.post?.content ?? next;
+      setLocalContent(updated);
+      setEditing(false);
+      setMenuOpen(false);
+    } catch (err) {
+      setActionError(err.response?.data?.message || "Could not update post.");
+    } finally {
+      setEditBusy(false);
+    }
+  };
+
   const copyShareLink = async () => {
     try {
       await navigator.clipboard.writeText(shareUrl);
@@ -341,7 +391,7 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
       const measureCanvas = document.createElement("canvas");
       const mctx = measureCanvas.getContext("2d");
       mctx.font = "58px Arial, sans-serif";
-      const rawLines = wrapText(mctx, post.content || "", contentW);
+      const rawLines = wrapText(mctx, localContent || "", contentW);
       const maxLines = 24;
       const lines = rawLines.slice(0, maxLines);
       const lineH = 78;
@@ -508,6 +558,63 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
     };
   }, [socket, post?._id, authUser?._id]);
 
+  const startEditComment = (comment) => {
+    setEditingCommentId(String(comment._id));
+    setEditingCommentText(comment.content || "");
+  };
+  const cancelEditComment = () => {
+    setEditingCommentId(null);
+    setEditingCommentText("");
+  };
+  const saveEditComment = async (commentId) => {
+    const text = (editingCommentText || "").trim();
+    if (!text || commentActionBusyId) return;
+    setCommentActionBusyId(String(commentId));
+    setActionError("");
+    try {
+      const res = await api.put(`/comments/${commentId}`, { content: text });
+      const updatedContent = res.data?.comment?.content ?? text;
+      setComments((prev) => prev.map((c) => {
+        if (String(c._id) === String(commentId)) return { ...c, content: updatedContent };
+        return { ...c, replies: (c.replies || []).map((r) => String(r._id) === String(commentId) ? { ...r, content: updatedContent } : r) };
+      }));
+      cancelEditComment();
+    } catch (err) {
+      setActionError(err.response?.data?.message || "Could not update comment.");
+    } finally {
+      setCommentActionBusyId(null);
+    }
+  };
+  const deleteCommentItem = async (commentId, parentId = null) => {
+    if (commentActionBusyId) return;
+    setConfirmAction({ type: "comment", id: commentId, parentId });
+  };
+
+  const confirmDeleteComment = async (commentId, parentId = null) => {
+    if (commentActionBusyId) return;
+    setCommentActionBusyId(String(commentId));
+    setActionError("");
+    try {
+      await api.delete(`/comments/${commentId}`);
+      setComments((prev) => {
+        if (!parentId) {
+          return prev.filter((c) => String(c._id) !== String(commentId));
+        }
+        return prev.map((c) => {
+          if (String(c._id) !== String(parentId)) return c;
+          return { ...c, replies: (c.replies || []).filter((r) => String(r._id) !== String(commentId)) };
+        });
+      });
+      if (String(editingCommentId) === String(commentId)) cancelEditComment();
+      setCommentsCount((n) => Math.max(0, n - 1));
+      setConfirmAction(null);
+    } catch (err) {
+      setActionError(err.response?.data?.message || "Could not delete comment.");
+    } finally {
+      setCommentActionBusyId(null);
+    }
+  };
+
   const toggleComments = async () => {
     const next = !showComments;
     setShowComments(next);
@@ -590,6 +697,8 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
     }
   };
 
+  if (deleted) return null;
+
   return (
     <article className="bg-white p-4 space-y-3 border-b border-txt-light">
       <header className="flex items-center gap-2">
@@ -629,10 +738,47 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
             {followBusy ? "..." : following ? "Following" : "Follow"}
           </button>
         )}
+        {isOwnPost && (
+          <div className="relative ml-auto shrink-0">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              className="w-8 h-8 rounded-full hover:bg-txt-light text-txt-gray hover:text-txt-black flex items-center justify-center"
+              aria-label="Post options"
+              title="Post options"
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
+              </svg>
+            </button>
+            {menuOpen && (
+              <div className="absolute right-0 top-9 z-20 w-32 rounded-md border border-txt-light bg-white shadow-sm overflow-hidden">
+                <button type="button" className="w-full text-left px-3 py-2 text-sm hover:bg-txt-light" onClick={() => { setEditing(true); setEditContent(localContent); setMenuOpen(false); }}>Edit</button>
+                <button type="button" className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50" onClick={handleDeletePost} disabled={editBusy}>Delete</button>
+              </div>
+            )}
+          </div>
+        )}
       </header>
 
       <div className="text-txt-dark text-sm whitespace-pre-wrap break-words">
-        {post.content}
+        {editing ? (
+          <div className="space-y-2">
+            <textarea
+              className="txt-input resize-none"
+              rows={3}
+              maxLength={5000}
+              value={editContent}
+              onChange={(e) => setEditContent(e.target.value)}
+            />
+            <div className="flex items-center gap-2 justify-end">
+              <button type="button" className="btn-secondary text-xs py-1 px-3" onClick={() => { setEditing(false); setEditContent(localContent); }} disabled={editBusy}>Cancel</button>
+              <button type="button" className="btn-primary text-xs py-1 px-3" onClick={handleSaveEdit} disabled={editBusy}>{editBusy ? "Saving..." : "Save"}</button>
+            </div>
+          </div>
+        ) : (
+          localContent
+        )}
       </div>
 
       {!isOwnPost && (
@@ -765,7 +911,10 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
             <div className="text-xs text-txt-gray">No comments yet.</div>
           ) : (
             <div className="space-y-3">
-              {comments.map((c) => (
+              {comments.map((c) => {
+                const isCommentOwner = !!authUser?._id && String(c.user?._id || c.user) === String(authUser._id);
+                const isEditingThis = String(editingCommentId) === String(c._id);
+                return (
                 <div key={c._id} className="text-sm">
                   <div className="flex items-start gap-2">
                     <div className="w-7 h-7 rounded-full bg-gray-200 overflow-hidden flex items-center justify-center text-[10px] font-semibold text-txt-dark shrink-0">
@@ -776,7 +925,17 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
                         <span className="font-medium text-txt-black mr-2">
                           {c.user?.displayName || c.user?.username || "User"}
                         </span>
-                        <span className="text-txt-dark break-words">{c.content}</span>
+                        {isEditingThis ? (
+                          <div className="mt-2 space-y-2">
+                            <input type="text" className="input w-full" value={editingCommentText} onChange={(e) => setEditingCommentText(e.target.value)} maxLength={500} />
+                            <div className="flex gap-2 justify-end">
+                              <button type="button" className="text-[11px] text-txt-gray hover:text-txt-black" onClick={cancelEditComment}>Cancel</button>
+                              <button type="button" className="text-[11px] font-medium text-txt-black hover:underline disabled:opacity-60" disabled={commentActionBusyId === String(c._id)} onClick={() => saveEditComment(c._id)}>{commentActionBusyId === String(c._id) ? "Saving..." : "Save"}</button>
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-txt-dark break-words">{c.content}</span>
+                        )}
                       </div>
                       <div className="mt-1 flex items-center gap-3 text-[11px] text-txt-gray">
                         <button
@@ -796,11 +955,20 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
                         >
                           Reply
                         </button>
+                        {isCommentOwner && !isEditingThis && (
+                          <>
+                            <button type="button" onClick={() => startEditComment(c)} className="hover:text-txt-black">Edit</button>
+                            <button type="button" onClick={() => deleteCommentItem(c._id, null)} className="hover:text-red-600" disabled={commentActionBusyId === String(c._id)}>Delete</button>
+                          </>
+                        )}
                       </div>
 
                       {(c.replies || []).length > 0 && (
                         <div className="mt-2 space-y-2 pl-3 border-l border-txt-light">
-                          {c.replies.map((r) => (
+                          {c.replies.map((r) => {
+                            const isReplyOwner = !!authUser?._id && String(r.user?._id || r.user) === String(authUser._id);
+                            const isEditingReply = String(editingCommentId) === String(r._id);
+                            return (
                             <div key={r._id} className="flex items-start gap-2">
                               <div className="w-6 h-6 rounded-full bg-gray-200 overflow-hidden flex items-center justify-center text-[9px] font-semibold text-txt-dark shrink-0">
                                 {r.user?.avatar ? <img src={r.user.avatar} alt="" className="w-full h-full object-cover" /> : ((r.user?.displayName || r.user?.username || "U").charAt(0).toUpperCase())}
@@ -810,7 +978,17 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
                                   <span className="font-medium text-txt-black mr-2">
                                     {r.user?.displayName || r.user?.username || "User"}
                                   </span>
-                                  <span className="text-txt-dark break-words">{r.content}</span>
+                                  {isEditingReply ? (
+                                    <div className="mt-2 space-y-2">
+                                      <input type="text" className="input w-full" value={editingCommentText} onChange={(e) => setEditingCommentText(e.target.value)} maxLength={500} />
+                                      <div className="flex gap-2 justify-end">
+                                        <button type="button" className="text-[11px] text-txt-gray hover:text-txt-black" onClick={cancelEditComment}>Cancel</button>
+                                        <button type="button" className="text-[11px] font-medium text-txt-black hover:underline disabled:opacity-60" disabled={commentActionBusyId === String(r._id)} onClick={() => saveEditComment(r._id)}>{commentActionBusyId === String(r._id) ? "Saving..." : "Save"}</button>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <span className="text-txt-dark break-words">{r.content}</span>
+                                  )}
                                 </div>
                                 <div className="mt-1 flex items-center gap-3 text-[11px] text-txt-gray">
                                   <button
@@ -830,16 +1008,24 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
                                   >
                                     Reply
                                   </button>
+                                  {isReplyOwner && !isEditingReply && (
+                                    <>
+                                      <button type="button" onClick={() => startEditComment(r)} className="hover:text-txt-black">Edit</button>
+                                      <button type="button" onClick={() => deleteCommentItem(r._id, c._id)} className="hover:text-red-600" disabled={commentActionBusyId === String(r._id)}>Delete</button>
+                                    </>
+                                  )}
                                 </div>
                               </div>
                             </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -938,6 +1124,57 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
               </div>
 
               <FeedAdCard slotKey={`share-${post?._id || "post"}`} />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmAction && (
+        <div
+          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+          onClick={() => { if (!editBusy && !commentActionBusyId) setConfirmAction(null); }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm delete"
+        >
+          <div className="bg-white w-full max-w-sm rounded-xl border border-txt-light shadow-txt-lg p-5" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+                <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v5M14 11v5" />
+                </svg>
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-base font-semibold text-txt-black">
+                  {confirmAction.type === "post" ? "Delete post?" : "Delete comment?"}
+                </h3>
+                <p className="text-sm text-txt-gray mt-1">
+                  {confirmAction.type === "post"
+                    ? "This post will be deleted. This action can’t be undone."
+                    : "This comment will be deleted. This action can’t be undone."}
+                </p>
+              </div>
+            </div>
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                className="btn-secondary text-sm py-2 px-4"
+                onClick={() => setConfirmAction(null)}
+                disabled={!!editBusy || !!commentActionBusyId}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="text-sm py-2 px-4 rounded-md bg-red-600 text-white hover:bg-red-700 disabled:opacity-60"
+                disabled={!!editBusy || !!commentActionBusyId}
+                onClick={() => {
+                  if (confirmAction.type === "post") confirmDeletePost();
+                  else confirmDeleteComment(confirmAction.id, confirmAction.parentId || null);
+                }}
+              >
+                {(editBusy || commentActionBusyId) ? "Deleting..." : "Delete"}
+              </button>
             </div>
           </div>
         </div>
