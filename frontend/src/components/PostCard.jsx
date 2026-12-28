@@ -730,7 +730,7 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
             className={`ml-auto shrink-0 rounded-full px-3 py-1 text-xs font-medium border transition disabled:opacity-60 ${
               following
                 ? "border-txt-border text-txt-dark bg-transparent hover:bg-txt-light"
-                : "bg-slate-700 text-white border-slate-700 hover:bg-slate-600 dark:bg-[#2F3336] dark:text-[#E7E9EA] dark:border-[#2F3336] dark:hover:bg-[#3a3f44]"
+                : "bg-transparent text-txt-dark border-txt-border hover:bg-txt-light dark:bg-[#2F3336] dark:text-[#E7E9EA] dark:border-[#2F3336] dark:hover:bg-[#3a3f44]"
             }`}
             aria-pressed={!!following}
             aria-label={following ? `Unfollow ${user.username || "user"}` : `Follow ${user.username || "user"}`}
