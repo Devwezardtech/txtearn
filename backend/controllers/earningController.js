@@ -519,17 +519,39 @@ export const getEarningsDashboard = async (req, res, next) => {
       reference: tx.reference || "",
     }));
 
+    const WithdrawalRequest = (await import("../models/WithdrawalRequest.js")).default;
+    const userWithdrawals = await WithdrawalRequest.find({ user: req.user.id }).sort({ createdAt: -1 }).limit(50).lean();
+    const completedWithdrawn = userWithdrawals
+      .filter((w) => w.status === "completed")
+      .reduce((sum, w) => sum + Number(w.amount || 0), 0);
+    const pendingWithdrawn = userWithdrawals
+      .filter((w) => w.status === "pending" || w.status === "processing")
+      .reduce((sum, w) => sum + Number(w.amount || 0), 0);
+    const availableAfterWithdrawals = Math.max(0, Math.round((Number(estimatedEarnings || 0) + Number(readerRewardBalance || 0) - completedWithdrawn - pendingWithdrawn) * 100) / 100);
+
     return res.json({
       success: true,
       dashboard: {
         // Summary balances
         totalFinalized: finalizedEarnings?.total || 0,
         totalPending: pendingEarnings?.total || 0,
-        totalAvailable: pendingEarnings?.total || 0, // Pending = available for withdrawal (after minimum payout)
+        totalAvailable: availableAfterWithdrawals, // Available after completed/pending withdrawals
         totalAllTime: earnings.reduce((sum, e) => sum + e.amount, 0),
         readerRewardBalance,
         readerRewardsTotalAwarded,
         availableRewards,
+        completedWithdrawn,
+        pendingWithdrawn,
+        availableAfterWithdrawals,
+        withdrawalHistory: userWithdrawals.map((w) => ({
+          _id: w._id,
+          amount: w.amount,
+          currency: w.currency || "USD",
+          status: w.status,
+          createdAt: w.createdAt,
+          processedAt: w.processedAt,
+          failureReason: w.failureReason || "",
+        })),
 
         // Realtime preview (views-based)
         estimatedEarnings,

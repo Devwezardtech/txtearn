@@ -7,7 +7,8 @@ const platformConfigSchema = new mongoose.Schema(
     creatorSharePercent: { type: Number, default: 60 },
     platformSharePercent: { type: Number, default: 40 },
     adsPreviewEnabled: { type: Boolean, default: false }, // admin-only temporary ads layout preview
-    minimumWithdrawalAmount: { type: Number, default: 1 },
+    minimumWithdrawalAmount: { type: Number, default: 0 },
+  usdToPhpRate: { type: Number, default: 56 },
     payoutIntervalDays: { type: Number, default: 7 }, // 7 weekly, 15, 30
     boostStartingDailyBudget: { type: Number, default: 0.29 },
     maxBoostedPostsPerDay: { type: Number, default: 5 },

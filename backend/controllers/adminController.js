@@ -24,7 +24,8 @@ const ADMIN_CONFIG = {
   creatorRevenuePercent: 60,
   platformRevenuePercent: 40,
   readerRewardPoolPercent: 10,
-  minimumWithdrawalAmount: 1.00,
+  minimumWithdrawalAmount: 0,
+  usdToPhpRate: 56,
   maxBoostedPostsPerDay: 5,
   boostStartingDailyBudget: 0.29,
   missionTargetMin: 10,
@@ -573,6 +574,7 @@ export const getAdminTransactions = async (req, res, next) => {
 const buildConfigResponse = (cfg) => ({
   ...ADMIN_CONFIG,
   minimumWithdrawalAmount: cfg.minimumWithdrawalAmount ?? ADMIN_CONFIG.minimumWithdrawalAmount,
+    usdToPhpRate: cfg.usdToPhpRate ?? ADMIN_CONFIG.usdToPhpRate,
   payoutIntervalDays: cfg.payoutIntervalDays ?? 7,
   adPayPer100kViewsUsd: cfg.adPayPer100kViewsUsd,
   creatorSharePercent: cfg.creatorSharePercent,
@@ -637,7 +639,7 @@ export const updatePlatformConfig = async (req, res, next) => {
       return res.json({ success: true, message: 'Configuration updated.', config: buildConfigResponse(cfg) });
     }
 
-    if (key === 'minimumWithdrawalAmount' || key === 'payoutIntervalDays') {
+    if (key === 'minimumWithdrawalAmount' || key === 'payoutIntervalDays' || key === 'usdToPhpRate') {
       const num = Number(value);
       if (!Number.isFinite(num) || num < 0) return res.status(400).json({ success: false, message: 'Invalid numeric value.' });
       if (key === 'payoutIntervalDays' && ![7, 15, 30].includes(num)) {
@@ -730,6 +732,188 @@ export const updatePlatformConfig = async (req, res, next) => {
       return res.json({ success: true, message: 'Configuration updated.', config: buildConfigResponse(cfg) });
     }
     return res.status(400).json({ success: false, message: 'Invalid configuration key.' });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// =====================
+// GET /api/admin/withdrawals - List withdrawal requests for manual GCash payout
+// =====================
+export const getAdminWithdrawals = async (req, res, next) => {
+  try {
+    const WithdrawalRequest = (await import("../models/WithdrawalRequest.js")).default;
+    const Wallet = (await import("../models/Wallet.js")).default;
+    const User = (await import("../models/User.js")).default;
+
+    const { status, page = 1, limit = 50 } = req.query;
+    const pageNum = Math.max(parseInt(page) || 1, 1);
+    const limitNum = Math.min(Math.max(parseInt(limit) || 50, 1), 200);
+    const skip = (pageNum - 1) * limitNum;
+
+    const filter = {};
+    if (status) filter.status = status;
+
+    const [items, total] = await Promise.all([
+      WithdrawalRequest.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limitNum).lean(),
+      WithdrawalRequest.countDocuments(filter),
+    ]);
+
+    const userIds = [...new Set(items.map((w) => String(w.user)))];
+    const [users, wallets] = await Promise.all([
+      User.find({ _id: { $in: userIds } }).select("username displayName email payoutMethod").lean(),
+      Wallet.find({ user: { $in: userIds } }).select("user creator.balance creator.pendingBalance reader.balance reader.pendingBalance").lean(),
+    ]);
+
+    const userMap = new Map(users.map((u) => [String(u._id), u]));
+    const walletMap = new Map(wallets.map((w) => [String(w.user), w]));
+
+    const withdrawals = items.map((w) => {
+      const u = userMap.get(String(w.user));
+      const wallet = walletMap.get(String(w.user));
+      const readerBalance = Number(wallet?.reader?.balance || 0);
+      const creatorBalance = Number(wallet?.creator?.balance || 0);
+      const availableBalance = readerBalance + creatorBalance;
+      const payout = u?.payoutMethod || {};
+      const details = w.payoutDetails || {};
+      return {
+        ...w,
+        userId: w.user,
+        user: u ? { _id: u._id, username: u.username, displayName: u.displayName, email: u.email } : { _id: w.user },
+        gcashName: details.accountName || payout.gcashName || "",
+        gcashNumber: details.accountNumber || payout.gcashNumber || "",
+        payoutProvider: details.provider || payout.provider || "",
+        currentAvailableBalance: availableBalance,
+      };
+    });
+
+    return res.json({
+      success: true,
+      withdrawals,
+      page: pageNum,
+      limit: limitNum,
+      total,
+      totalPages: Math.ceil(total / limitNum),
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// =====================
+// POST /api/admin/withdrawals/:withdrawalId/confirm - Confirm manual GCash payment
+// =====================
+export const confirmAdminWithdrawal = async (req, res, next) => {
+  try {
+    const WithdrawalRequest = (await import("../models/WithdrawalRequest.js")).default;
+    const { notifyUser } = await import("../utils/notify.js");
+
+    const withdrawal = await WithdrawalRequest.findById(req.params.withdrawalId);
+    if (!withdrawal) {
+      return res.status(404).json({ success: false, message: "Withdrawal request not found." });
+    }
+    if (withdrawal.status === "completed") {
+      return res.status(400).json({ success: false, message: "This withdrawal is already confirmed as successful." });
+    }
+    if (withdrawal.status !== "pending" && withdrawal.status !== "processing") {
+      return res.status(400).json({ success: false, message: "Only pending withdrawal requests can be confirmed." });
+    }
+
+    withdrawal.status = "completed";
+    withdrawal.processedAt = new Date();
+    withdrawal.adminNotes = String(req.body?.adminNotes || withdrawal.adminNotes || "Confirmed manually after GCash transfer.").slice(0, 500);
+    await withdrawal.save();
+
+    try {
+      const amountText = `$${Number(withdrawal.amount || 0).toFixed(2)}`;
+      await notifyUser({
+        userId: withdrawal.user,
+        actorId: req.user?.id || null,
+        type: "withdrawal",
+        title: "Withdrawal successful",
+        message: `Your withdrawal of ${amountText} was successfully sent to your GCash account.`,
+        data: {
+          withdrawalId: String(withdrawal._id),
+          amount: withdrawal.amount,
+          currency: withdrawal.currency || "USD",
+          status: "completed",
+          gcashNumber: withdrawal.payoutDetails?.accountNumber || "",
+          gcashName: withdrawal.payoutDetails?.accountName || "",
+        },
+      });
+    } catch (notifyErr) {
+      console.error("Withdrawal confirm notification error:", notifyErr?.message || notifyErr);
+    }
+
+    try {
+      const { getIO } = await import("../config/socket.js");
+      const io = getIO();
+      const payload = { userId: String(withdrawal.user), withdrawalId: String(withdrawal._id), status: "completed" };
+      io.to(`user:${String(withdrawal.user)}`).emit("withdrawal:updated", payload);
+      io.emit("admin:withdrawal:updated", payload);
+    } catch {}
+
+    return res.json({ success: true, message: "Withdrawal confirmed as successful.", withdrawal });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// =====================
+// POST /api/admin/withdrawals/:withdrawalId/reject - Reject withdrawal request
+// =====================
+export const rejectAdminWithdrawal = async (req, res, next) => {
+  try {
+    const WithdrawalRequest = (await import("../models/WithdrawalRequest.js")).default;
+    const { notifyUser } = await import("../utils/notify.js");
+
+    const withdrawal = await WithdrawalRequest.findById(req.params.withdrawalId);
+    if (!withdrawal) {
+      return res.status(404).json({ success: false, message: "Withdrawal request not found." });
+    }
+    if (withdrawal.status === "completed") {
+      return res.status(400).json({ success: false, message: "Completed withdrawals cannot be rejected." });
+    }
+    if (withdrawal.status === "failed" || withdrawal.status === "cancelled") {
+      return res.status(400).json({ success: false, message: "This withdrawal is already rejected/cancelled." });
+    }
+
+    withdrawal.status = "failed";
+    withdrawal.failureReason = String(req.body?.reason || "Rejected by admin.").slice(0, 500);
+    withdrawal.adminNotes = String(req.body?.adminNotes || withdrawal.adminNotes || "").slice(0, 500);
+    withdrawal.processedAt = new Date();
+    await withdrawal.save();
+
+    try {
+      const amountText = `$${Number(withdrawal.amount || 0).toFixed(2)}`;
+      const reason = withdrawal.failureReason ? ` ${withdrawal.failureReason}` : "";
+      await notifyUser({
+        userId: withdrawal.user,
+        actorId: req.user?.id || null,
+        type: "withdrawal",
+        title: "Withdrawal rejected",
+        message: `Your withdrawal request of ${amountText} was rejected.${reason}`,
+        data: {
+          withdrawalId: String(withdrawal._id),
+          amount: withdrawal.amount,
+          currency: withdrawal.currency || "USD",
+          status: "failed",
+          reason: withdrawal.failureReason,
+        },
+      });
+    } catch (notifyErr) {
+      console.error("Withdrawal reject notification error:", notifyErr?.message || notifyErr);
+    }
+
+    try {
+      const { getIO } = await import("../config/socket.js");
+      const io = getIO();
+      const payload = { userId: String(withdrawal.user), withdrawalId: String(withdrawal._id), status: "failed" };
+      io.to(`user:${String(withdrawal.user)}`).emit("withdrawal:updated", payload);
+      io.emit("admin:withdrawal:updated", payload);
+    } catch {}
+
+    return res.json({ success: true, message: "Withdrawal rejected.", withdrawal });
   } catch (err) {
     next(err);
   }

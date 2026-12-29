@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import { useSocket } from "../context/SocketContext";
 
 const AdminDashboard = () => {
+  const socket = useSocket();
   const { user } = useAuth();
   const role = user?.role;
   const [stats, setStats] = useState({});
@@ -57,7 +59,7 @@ const AdminDashboard = () => {
     creatorRevenuePercent: 60,
     platformRevenuePercent: 40,
     readerRewardPoolPercent: 10,
-    minimumWithdrawalAmount: 1.0,
+    minimumWithdrawalAmount: 0,
     maxBoostedPostsPerDay: 5,
     boostStartingDailyBudget: 0.29,
     missionTargetMin: 10,
@@ -69,7 +71,7 @@ const AdminDashboard = () => {
   const [adsPreviewEnabled, setAdsPreviewEnabled] = useState(false);
   const [adsConfigMsg, setAdsConfigMsg] = useState("");
   useEffect(() => {
-    if (section === "ads") {
+    if (section === "ads" || section === "config" || section === "payouts") {
       api.get("/admin/config").then((res) => {
         const cfg = res.data?.config || {};
         setAdsEarningsConfig({
@@ -121,6 +123,66 @@ const AdminDashboard = () => {
     }
   };
   useEffect(() => { if (section === "creators" && role === "admin") fetchCreators(); }, [section, role]);
+
+  const [withdrawals, setWithdrawals] = useState([]);
+  const [withdrawalsLoading, setWithdrawalsLoading] = useState(false);
+  const [withdrawalActionId, setWithdrawalActionId] = useState(null);
+  const [withdrawalFilter, setWithdrawalFilter] = useState("all"); // all | pending | successful | rejected
+  const fetchWithdrawals = async () => {
+    setWithdrawalsLoading(true);
+    try {
+      const res = await api.get("/admin/withdrawals?limit=100");
+      setWithdrawals(res.data.withdrawals || []);
+    } catch (err) {
+      console.error("Failed to fetch withdrawals", err);
+    } finally {
+      setWithdrawalsLoading(false);
+    }
+  };
+  useEffect(() => { if (section === "payouts" && role === "admin") fetchWithdrawals(); }, [section, role]);
+
+  useEffect(() => {
+    if (!socket) return;
+    const onWithdrawalUpdated = () => {
+      if (section === "payouts" && role === "admin") fetchWithdrawals();
+    };
+    socket.on("admin:withdrawal:updated", onWithdrawalUpdated);
+    socket.on("withdrawal:updated", onWithdrawalUpdated);
+    return () => {
+      socket.off("admin:withdrawal:updated", onWithdrawalUpdated);
+      socket.off("withdrawal:updated", onWithdrawalUpdated);
+    };
+  }, [socket, section, role]);
+
+  const confirmWithdrawal = async (id) => {
+    if (!id || withdrawalActionId) return;
+    const ok = window.confirm("Confirm that you already sent the GCash payment manually? This will mark the withdrawal as Successful and notify the user.");
+    if (!ok) return;
+    setWithdrawalActionId(id);
+    try {
+      await api.post(`/admin/withdrawals/${id}/confirm`);
+      await fetchWithdrawals();
+    } catch (err) {
+      alert(err.response?.data?.message || "Failed to confirm withdrawal.");
+    } finally {
+      setWithdrawalActionId(null);
+    }
+  };
+
+  const rejectWithdrawal = async (id) => {
+    if (!id || withdrawalActionId) return;
+    const reason = window.prompt("Reason for rejection (optional):", "Invalid GCash details / not eligible");
+    if (reason === null) return;
+    setWithdrawalActionId(id);
+    try {
+      await api.post(`/admin/withdrawals/${id}/reject`, { reason });
+      await fetchWithdrawals();
+    } catch (err) {
+      alert(err.response?.data?.message || "Failed to reject withdrawal.");
+    } finally {
+      setWithdrawalActionId(null);
+    }
+  };
 
   if (role !== "admin") {
     return (
@@ -407,7 +469,7 @@ const AdminDashboard = () => {
 
       <div className="txt-card p-6 mb-8">
         <h3 className="text-sm font-semibold text-txt-black uppercase tracking-wider mb-3">Ads Earnings Config</h3>
-        <p className="text-xs text-txt-gray mb-4">Set ad pay rate and revenue split. Earnings estimate = (views / 100000) × ad pay × creator %.</p>
+        <p className="text-xs text-txt-gray mb-4">Set ad pay rate and revenue split. Earnings estimate = (views / 100000) Ã— ad pay Ã— creator %.</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="block text-sm font-medium text-txt-black mb-1">Ad pay per 100k views (USD)</label>
@@ -585,7 +647,18 @@ const AdminDashboard = () => {
                 defaultValue={adConfig.minimumWithdrawalAmount}
                 className="txt-input"
                 step="0.01"
-                min="0.50"
+                min="0"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-txt-black mb-1">USD to PHP Rate (1 USD = ? PHP)</label>
+              <input
+                type="number"
+                id="usdToPhpRate"
+                defaultValue={adConfig.usdToPhpRate ?? 56}
+                className="txt-input"
+                step="0.01"
+                min="1"
               />
             </div>
             <div>
@@ -888,7 +961,18 @@ const AdminDashboard = () => {
                 defaultValue={adConfig.minimumWithdrawalAmount}
                 className="txt-input"
                 step="0.01"
-                min="0.50"
+                min="0"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-txt-black mb-1">USD to PHP Rate (1 USD = ? PHP)</label>
+              <input
+                type="number"
+                id="usdToPhpRate"
+                defaultValue={adConfig.usdToPhpRate ?? 56}
+                className="txt-input"
+                step="0.01"
+                min="1"
               />
             </div>
             <div>
@@ -946,6 +1030,194 @@ const AdminDashboard = () => {
     </div>
   );
 
+  const renderPayouts = () => {
+    const usdToPhpRate = Number(adConfig?.usdToPhpRate ?? 56);
+    const toPhp = (usd) => `₱${(Number(usd || 0) * usdToPhpRate).toFixed(2)}`;
+    const filteredWithdrawals = withdrawals.filter((w) => {
+      const st = w.status || "pending";
+      if (withdrawalFilter === "pending") return st === "pending" || st === "processing";
+      if (withdrawalFilter === "successful") return st === "completed";
+      if (withdrawalFilter === "rejected") return st === "failed" || st === "cancelled";
+      return true;
+    });
+    const counts = {
+      all: withdrawals.length,
+      pending: withdrawals.filter((w) => ["pending","processing"].includes(w.status || "pending")).length,
+      successful: withdrawals.filter((w) => w.status === "completed").length,
+      rejected: withdrawals.filter((w) => ["failed","cancelled"].includes(w.status)).length,
+    };
+    return (
+    <div className="max-w-6xl mx-auto px-4 py-6 sm:py-8">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+        <div>
+          <h2 className="text-xl font-bold text-txt-black">Payouts</h2>
+          <p className="text-sm text-txt-gray">Review withdrawal requests and confirm manual GCash payments.</p>
+        </div>
+        <button type="button" className="txt-btn txt-btn-outline txt-btn-sm self-start sm:self-auto" onClick={fetchWithdrawals} disabled={withdrawalsLoading}>
+          {withdrawalsLoading ? "Refreshing..." : "Refresh"}
+        </button>
+      </div>
+
+      <div className="txt-card overflow-hidden border border-txt-light">
+        <div className="px-4 py-3 border-b border-txt-light bg-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-2 flex-wrap">
+            {[
+              { key: "pending", label: "Requests" },
+              { key: "successful", label: "Successful" },
+              { key: "rejected", label: "Rejected" },
+              { key: "all", label: "Total" },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setWithdrawalFilter(tab.key)}
+                className={`px-3 py-1.5 rounded-md text-sm font-medium border ${withdrawalFilter === tab.key ? "bg-txt-black text-white border-txt-black" : "bg-white text-txt-gray border-txt-light hover:bg-gray-50"}`}
+              >
+                {tab.label} {counts[tab.key]}
+              </button>
+            ))}
+          </div>
+          <div className="text-xs text-txt-gray">{filteredWithdrawals.length} record{filteredWithdrawals.length === 1 ? "" : "s"}</div>
+        </div>
+
+        {withdrawalsLoading ? (
+          <div className="text-sm text-txt-gray py-10 text-center">Loading withdrawals...</div>
+        ) : filteredWithdrawals.length === 0 ? (
+          <div className="text-sm text-txt-gray py-10 text-center">{withdrawalFilter === "all" ? "No withdrawal requests yet." : `No ${withdrawalFilter} withdrawal requests.`}</div>
+        ) : (
+          <>
+            {/* Mobile cards */}
+            <div className="md:hidden divide-y divide-txt-light">
+              {filteredWithdrawals.map((w) => {
+                const status = w.status || "pending";
+                const statusLabel = status === "completed" ? "Successful" : status === "failed" || status === "cancelled" ? "Rejected" : status === "processing" ? "Processing" : "Pending";
+                const statusClass = status === "completed" ? "bg-green-100 text-green-700" : status === "failed" || status === "cancelled" ? "bg-red-100 text-red-700" : status === "processing" ? "bg-blue-100 text-blue-700" : "bg-amber-100 text-amber-700";
+                const isPending = status === "pending" || status === "processing";
+                const busy = withdrawalActionId === w._id;
+                return (
+                  <div key={w._id} className="p-4 bg-white space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="font-medium text-txt-black truncate">{w.user?.displayName || w.user?.username || "User"}</div>
+                        <div className="text-xs text-txt-gray">@{w.user?.username || "unknown"}</div>
+                        <div className="text-[11px] text-txt-gray break-all mt-0.5">ID: {String(w.userId || w.user?._id || "")}</div>
+                      </div>
+                      <span className={`inline-flex shrink-0 px-2.5 py-1 rounded-full text-xs font-medium ${statusClass}`}>{statusLabel}</span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                      <div><div className="text-[11px] text-txt-gray">Requested</div><div className="font-semibold text-txt-black">${Number(w.amount || 0).toFixed(2)}</div><div className="text-[11px] text-txt-gray">{toPhp(w.amount)}</div></div>
+                      <div><div className="text-[11px] text-txt-gray">Available Balance</div><div className="text-txt-black">${Number(w.currentAvailableBalance || 0).toFixed(2)}</div></div>
+                      <div><div className="text-[11px] text-txt-gray">GCash Name</div><div className="text-txt-black break-words">{w.gcashName || "—"}</div></div>
+                      <div><div className="text-[11px] text-txt-gray">GCash Number</div><div className="text-txt-black">{w.gcashNumber || "—"}</div></div>
+                      <div className="col-span-2"><div className="text-[11px] text-txt-gray">Date</div><div className="text-txt-black">{w.createdAt ? new Date(w.createdAt).toLocaleString() : "—"}</div></div>
+                      {w.processedAt && <div className="col-span-2"><div className="text-[11px] text-txt-gray">Processed</div><div className="text-txt-black">{new Date(w.processedAt).toLocaleString()}</div></div>}
+                      {w.failureReason && status !== "completed" && <div className="col-span-2"><div className="text-[11px] text-txt-gray">Reason</div><div className="text-red-600 text-xs">{w.failureReason}</div></div>}
+                    </div>
+
+                    {isPending ? (
+                      <div className="flex gap-2 pt-1">
+                        <button type="button" className="txt-btn txt-btn-primary txt-btn-sm flex-1" disabled={busy} onClick={() => confirmWithdrawal(w._id)}>
+                          {busy ? "..." : "Confirm Payment"}
+                        </button>
+                        <button type="button" className="txt-btn txt-btn-outline txt-btn-sm flex-1" disabled={busy} onClick={() => rejectWithdrawal(w._id)}>
+                          Reject
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="text-xs text-txt-gray">{status === "completed" ? "GCash payment confirmed" : "No action"}</div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop list */}
+            <div className="hidden md:block divide-y divide-txt-light">
+              {filteredWithdrawals.map((w) => {
+                const status = w.status || "pending";
+                const statusLabel = status === "completed" ? "Successful" : status === "failed" || status === "cancelled" ? "Rejected" : status === "processing" ? "Processing" : "Pending";
+                const statusClass = status === "completed" ? "bg-green-100 text-green-700" : status === "failed" || status === "cancelled" ? "bg-red-100 text-red-700" : status === "processing" ? "bg-blue-100 text-blue-700" : "bg-amber-100 text-amber-700";
+                const isPending = status === "pending" || status === "processing";
+                const busy = withdrawalActionId === w._id;
+                return (
+                  <div key={w._id} className="p-4 lg:p-5 bg-white hover:bg-gray-50/40">
+                    <div className="flex items-start justify-between gap-4 mb-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <div className="font-semibold text-txt-black">{w.user?.displayName || w.user?.username || "User"}</div>
+                          <div className="text-sm text-txt-gray">@{w.user?.username || "unknown"}</div>
+                          <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-medium ${statusClass}`}>{statusLabel}</span>
+                        </div>
+                        <div className="text-[11px] text-txt-gray break-all mt-1">User ID: {String(w.userId || w.user?._id || "")}</div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-lg font-semibold text-txt-black">${Number(w.amount || 0).toFixed(2)}</div>
+                        <div className="text-xs text-txt-gray">{toPhp(w.amount)} PHP</div>
+                        <div className="text-xs text-txt-gray">Requested</div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-3 text-sm">
+                      <div>
+                        <div className="text-[11px] uppercase tracking-wide text-txt-gray mb-0.5">Available Balance</div>
+                        <div className="text-txt-black">${Number(w.currentAvailableBalance || 0).toFixed(2)}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] uppercase tracking-wide text-txt-gray mb-0.5">GCash Name</div>
+                        <div className="text-txt-black break-words">{w.gcashName || "—"}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] uppercase tracking-wide text-txt-gray mb-0.5">GCash Number</div>
+                        <div className="text-txt-black">{w.gcashNumber || "—"}</div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] uppercase tracking-wide text-txt-gray mb-0.5">Request Date</div>
+                        <div className="text-txt-black">{w.createdAt ? new Date(w.createdAt).toLocaleString() : "—"}</div>
+                      </div>
+                      {w.processedAt && (
+                        <div>
+                          <div className="text-[11px] uppercase tracking-wide text-txt-gray mb-0.5">Processed</div>
+                          <div className="text-txt-black">{new Date(w.processedAt).toLocaleString()}</div>
+                        </div>
+                      )}
+                      {w.failureReason && status !== "completed" && (
+                        <div className="lg:col-span-2">
+                          <div className="text-[11px] uppercase tracking-wide text-txt-gray mb-0.5">Reason</div>
+                          <div className="text-red-600">{w.failureReason}</div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-between gap-3 border-t border-txt-light/60 pt-3">
+                      <div className="text-xs text-txt-gray">
+                        {status === "completed" ? "GCash payment confirmed." : isPending ? "Waiting for manual GCash transfer confirmation." : "No action needed."}
+                      </div>
+                      {isPending && (
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button type="button" className="txt-btn txt-btn-primary txt-btn-sm whitespace-nowrap" disabled={busy} onClick={() => confirmWithdrawal(w._id)}>
+                            {busy ? "..." : "Confirm Payment"}
+                          </button>
+                          <button type="button" className="txt-btn txt-btn-outline txt-btn-sm whitespace-nowrap" disabled={busy} onClick={() => rejectWithdrawal(w._id)}>
+                            Reject
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>          </>
+        )}
+      </div>
+
+      <p className="text-xs text-txt-gray mt-3 px-1">
+        Manual payout only: send the GCash payment first, then click <span className="font-medium">Confirm Payment</span>. Confirming updates the request to Successful and notifies the user.
+      </p>
+    </div>
+    );
+  };
+
   // --- Default: show dashboard ---
   if (loading) return <div className="text-center py-20 text-txt-gray">Loading...</div>;
 
@@ -961,6 +1233,7 @@ const AdminDashboard = () => {
             { key: "posts", label: "Posts" },
             { key: "ads", label: "Ads" },
             { key: "creators", label: "Creators" },
+            { key: "payouts", label: "Payouts" },
             { key: "config", label: "Config" },
           ].map((item) => (
             <button
@@ -980,6 +1253,7 @@ const AdminDashboard = () => {
       {section === "posts" && renderPosts()}
       {section === "ads" && renderAds()}
       {section === "creators" && renderCreators()}
+      {section === "payouts" && renderPayouts()}
       {section === "rewards" && renderRewards()}
       {section === "boost" && renderBoost()}
       {section === "finance" && renderFinance()}

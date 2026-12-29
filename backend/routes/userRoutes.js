@@ -9,6 +9,8 @@ import {
   getUserWallets,
   submitSuspensionAppeal,
   uploadMyAvatar,
+  getMyPayoutMethod,
+  saveMyPayoutMethod,
 } from "../controllers/userController.js";
 import { authenticate, optionalAuth, authorize } from "../middleware/auth.js";
 import { validate } from "../middleware/validation.js";
@@ -21,6 +23,8 @@ const upload = multer({
 
 router.get("/me", authenticate, getProfile);
 router.put("/me", authenticate, updateProfile);
+router.get("/me/payout-method", authenticate, getMyPayoutMethod);
+router.put("/me/payout-method", authenticate, saveMyPayoutMethod);
 router.post("/me/avatar", authenticate, upload.single("avatar"), uploadMyAvatar);
 router.post("/me/appeal", authenticate, submitSuspensionAppeal);
 router.get("/search", optionalAuth, searchUsers);

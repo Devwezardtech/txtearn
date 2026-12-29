@@ -17,6 +17,9 @@ import {
   getAdminTransactions,
   getPlatformConfig,
   updatePlatformConfig,
+  getAdminWithdrawals,
+  confirmAdminWithdrawal,
+  rejectAdminWithdrawal,
 } from "../controllers/adminController.js";
 import { authenticate, authorize } from "../middleware/auth.js";
 
@@ -42,5 +45,8 @@ router.get("/creators/earnings", authenticate, authorize("admin"), getCreatorsEa
 router.get("/rewards/missions", authenticate, authorize("admin"), getReaderMissions);
 router.get("/boost/campaigns", authenticate, authorize("admin"), getBoostCampaigns);
 router.get("/transactions", authenticate, authorize("admin"), getAdminTransactions);
+router.get("/withdrawals", authenticate, authorize("admin"), getAdminWithdrawals);
+router.post("/withdrawals/:withdrawalId/confirm", authenticate, authorize("admin"), confirmAdminWithdrawal);
+router.post("/withdrawals/:withdrawalId/reject", authenticate, authorize("admin"), rejectAdminWithdrawal);
 
 export default router;

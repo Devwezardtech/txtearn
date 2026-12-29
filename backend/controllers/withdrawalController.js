@@ -4,11 +4,12 @@ import Transaction from "../models/Transaction.js";
 import WithdrawalRequest from "../models/WithdrawalRequest.js";
 import PlatformConfig from "../models/PlatformConfig.js";
 import { logger } from "../utils/logger.js";
+import { getIO } from "../config/socket.js";
 
 // Withdrawal configuration
 const WITHDRAWAL_CONFIG = {
-  // Minimum withdrawal amount: $1 equivalent
-  minimumWithdrawalAmount: 1.00,
+  // Minimum withdrawal amount (admin-configurable; 0 = no minimum)
+  minimumWithdrawalAmount: 0,
   // Supported currencies
   supportedCurrencies: ["USD", "PHP"],
   // Default currency if none specified
@@ -27,51 +28,35 @@ export const requestWithdrawal = async (req, res, next) => {
     const { amount, currency, payoutDetails } = req.body;
     const userId = req.user.id;
 
-    // Validate amount meets minimum
     const cfg = await PlatformConfig.findOne({ key: "platform" }).lean();
     const minAmount = Number(cfg?.minimumWithdrawalAmount ?? WITHDRAWAL_CONFIG.minimumWithdrawalAmount);
-    const withdrawAmount = amount || 0;
+    const withdrawAmount = Number(amount || 0);
 
+    if (!Number.isFinite(withdrawAmount) || withdrawAmount <= 0) {
+      return res.status(400).json({ success: false, message: "Invalid withdrawal amount." });
+    }
     if (withdrawAmount < minAmount) {
-      return res.status(400).json({
-        success: false,
-        message: `Minimum withdrawal amount is $${minAmount}.`,
-        minimumAmount: minAmount,
-      });
+      return res.status(400).json({ success: false, message: `Minimum withdrawal amount is $${minAmount}.`, minimumAmount: minAmount });
     }
 
-    // Get user wallet
-    const wallet = await Wallet.findOne({ user: userId });
+    let wallet = await Wallet.findOne({ user: userId });
     if (!wallet) {
-      return res.status(404).json({ success: false, message: "Wallet not found." });
+      wallet = await Wallet.create({ user: userId });
     }
 
-    // Check available balance (creator + reader combined available)
     const availableBalance = wallet.availableBalance;
+    const isManualGcash = String(payoutDetails?.provider || "").toLowerCase() === "gcash";
 
-    if (withdrawAmount > availableBalance) {
-      return res.status(400).json({
-        success: false,
-        message: "Insufficient available balance.",
-        availableBalance,
-        requested: withdrawAmount,
-      });
+    // Manual GCash flow: do not block on wallet-balance mismatch (earnings may be view/estimate-based).
+    if (!isManualGcash && withdrawAmount > availableBalance) {
+      return res.status(400).json({ success: false, message: "Insufficient available balance.", availableBalance, requested: withdrawAmount });
     }
 
-    // Check if there's already a pending withdrawal
-    const pendingWithdrawal = await WithdrawalRequest.findOne({
-      user: userId,
-      status: "pending",
-    });
-
+    const pendingWithdrawal = await WithdrawalRequest.findOne({ user: userId, status: "pending" });
     if (pendingWithdrawal) {
-      return res.status(400).json({
-        success: false,
-        message: "A withdrawal request is already pending. Please wait for it to process.",
-      });
+      return res.status(400).json({ success: false, message: "A withdrawal request is already pending. Please wait for it to process." });
     }
 
-    // Create withdrawal request
     const withdrawalRequest = await WithdrawalRequest.create({
       user: userId,
       amount: withdrawAmount,
@@ -80,38 +65,38 @@ export const requestWithdrawal = async (req, res, next) => {
       status: "pending",
     });
 
-    // Record transaction ledger entry
-    await wallet.addTransaction({
-      type: "withdrawal_initiated",
-      amount: withdrawAmount,
-      currency: withdrawAmount === withdrawAmount ? "USD" : currency,
-      status: "pending",
-      reference: withdrawalRequest._id.toString(),
-      sourceType: "WithdrawalRequest",
-      sourceId: withdrawalRequest._id.toString(),
-      description: `Withdrawal request — $${withdrawAmount} USD`,
-      metadata: {
-        withdrawalRequestId: withdrawalRequest._id,
-        availableBalance,
-        userId,
-      },
-      adjustedBy: "system",
-    });
+    try {
+      await wallet.addTransaction({
+        type: "withdrawal_initiated",
+        amount: withdrawAmount,
+        currency: "USD",
+        status: "pending",
+        reference: withdrawalRequest._id.toString(),
+        sourceType: "WithdrawalRequest",
+        sourceId: withdrawalRequest._id.toString(),
+        description: `Withdrawal request - $${withdrawAmount} USD`,
+        metadata: { withdrawalRequestId: withdrawalRequest._id, availableBalance, userId, provider: payoutDetails?.provider || "" },
+        adjustedBy: "system",
+      });
+    } catch (ledgerErr) {
+      logger.warn("Withdrawal ledger entry failed:", ledgerErr?.message || ledgerErr);
+    }
 
-    // Deduct from available balance (mark as frozen pending processing)
-    wallet.reader.pendingBalance = (wallet.reader.pendingBalance || 0) + withdrawAmount;
-    wallet.reader.balance = wallet.reader.balance - withdrawAmount; // Reduce balance
-    await wallet.save();
+    // For non-manual flows, reserve wallet balance. Manual GCash is confirmed by admin after transfer.
+    if (!isManualGcash) {
+      wallet.reader.pendingBalance = (wallet.reader.pendingBalance || 0) + withdrawAmount;
+      wallet.reader.balance = Math.max(0, (wallet.reader.balance || 0) - withdrawAmount);
+      await wallet.save();
+    }
 
-    logger.info(`Withdrawal request created: ${withdrawalRequest._id} by user ${userId} $${withdrawAmount}`);
-
-    return res.json({
-      success: true,
-      message: "Withdrawal request created.",
-      withdrawalRequest,
-      availableBalance,
-      nextSteps: "Admin review and provider processing required.",
-    });
+    logger.info(`Withdrawal request created: ${withdrawalRequest._id} by user ${userId} ${withdrawAmount}`);
+    try {
+      const io = getIO();
+      const payload = { userId: String(userId), withdrawalId: String(withdrawalRequest._id), status: "pending" };
+      io.to(`user:${String(userId)}`).emit("withdrawal:updated", payload);
+      io.emit("admin:withdrawal:updated", payload);
+    } catch {}
+    return res.json({ success: true, message: "Withdrawal request created.", withdrawalRequest, availableBalance, nextSteps: "Admin review and provider processing required." });
   } catch (err) {
     next(err);
   }

@@ -203,4 +203,56 @@ export const submitSuspensionAppeal = async (req, res, next) => {
   }
 };
 
+// GET /api/users/me/payout-method
+export const getMyPayoutMethod = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.id).select("payoutMethod");
+    if (!user) return res.status(404).json({ success: false, message: "User not found." });
+    return res.json({
+      success: true,
+      payoutMethod: user.payoutMethod || { provider: "", gcashNumber: "", gcashName: "" },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// PUT /api/users/me/payout-method
+export const saveMyPayoutMethod = async (req, res, next) => {
+  try {
+    const provider = String(req.body?.provider || "").trim().toLowerCase();
+    if (provider !== "gcash") {
+      return res.status(400).json({ success: false, message: "Only GCash is supported for now." });
+    }
+    const gcashNumber = String(req.body?.gcashNumber || "").trim();
+    const gcashName = String(req.body?.gcashName || "").trim();
+
+    if (!/^09\d{9}$/.test(gcashNumber)) {
+      return res.status(400).json({ success: false, message: "GCash number must be 11 digits and start with 09." });
+    }
+    if (!gcashName || gcashName.length < 2) {
+      return res.status(400).json({ success: false, message: "GCash account name is required." });
+    }
+    if (gcashName.length > 80) {
+      return res.status(400).json({ success: false, message: "GCash account name is too long." });
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      { payoutMethod: { provider: "gcash", gcashNumber, gcashName } },
+      { new: true, runValidators: true }
+    ).select("payoutMethod");
+
+    if (!user) return res.status(404).json({ success: false, message: "User not found." });
+
+    return res.json({
+      success: true,
+      message: "GCash details saved. Please make sure the number and name are correct. Your earnings will be sent to this GCash account.",
+      payoutMethod: user.payoutMethod,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export { logger };

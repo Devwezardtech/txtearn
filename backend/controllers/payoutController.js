@@ -1,18 +1,19 @@
 import Payout from "../models/Payout.js";
 import Wallet from "../models/Wallet.js";
 import Transaction from "../models/Transaction.js";
-
-const MIN_WITHDRAWAL = 1; // $1
+import PlatformConfig from "../models/PlatformConfig.js";
 
 // POST /api/payouts/request
 export const requestPayout = async (req, res, next) => {
   try {
     const { amount, method } = req.body;
+    const cfg = await PlatformConfig.findOne({ key: "platform" }).lean();
+    const minWithdrawal = Number(cfg?.minimumWithdrawalAmount ?? 0);
 
-    if (!amount || amount < MIN_WITHDRAWAL) {
+    if (!amount || amount < minWithdrawal) {
       return res.status(400).json({
         success: false,
-        message: `Minimum withdrawal is $${MIN_WITHDRAWAL}.`,
+        message: `Minimum withdrawal is $${minWithdrawal}.`,
       });
     }
 

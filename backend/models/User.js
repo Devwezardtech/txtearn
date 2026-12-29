@@ -104,6 +104,11 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: Date.now,
     },
+    payoutMethod: {
+      provider: { type: String, enum: ["", "gcash"], default: "" },
+      gcashNumber: { type: String, default: "" },
+      gcashName: { type: String, default: "" },
+    },
   },
   { timestamps: true }
 );

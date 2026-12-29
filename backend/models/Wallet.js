@@ -210,29 +210,34 @@ const walletSchema = new mongoose.Schema(
 
 // Virtual for total available balance (creator + reader combined available)
 walletSchema.virtual("availableBalance").get(function () {
-  const creatorAvailable = this.creator.balance - this.creator.frozenBalance;
-  const readerAvailable = this.reader.balance - this.reader.frozenBalance;
+  const creatorBalance = Number(this.creator?.balance || 0);
+  const creatorFrozen = Number(this.creator?.frozenBalance || 0);
+  const readerBalance = Number(this.reader?.balance || 0);
+  const readerFrozen = Number(this.reader?.frozenBalance || 0);
+  const creatorAvailable = creatorBalance - creatorFrozen;
+  const readerAvailable = readerBalance - readerFrozen;
   return creatorAvailable + readerAvailable;
 });
 
 // Virtual for creator available balance
 walletSchema.virtual("creatorAvailableBalance").get(function () {
-  return this.creator.balance - this.creator.frozenBalance;
+  return Number(this.creator?.balance || 0) - Number(this.creator?.frozenBalance || 0);
 });
 
 // Virtual for reader available balance
 walletSchema.virtual("readerAvailableBalance").get(function () {
-  return this.reader.balance - this.reader.frozenBalance;
+  return Number(this.reader?.balance || 0) - Number(this.reader?.frozenBalance || 0);
 });
 
 // Safe debit: deduct amount from balance if sufficient funds available
 walletSchema.methods.safeDebit = function (amount, currency) {
+  if (!this.reader) this.reader = {};
   const available = this.readerAvailableBalance;
   if (amount > available) {
     return { success: false, reason: "insufficient_funds", available };
   }
-  this.reader.balance = Math.max(0, this.reader.balance - amount);
-  this.reader.pendingBalance = Math.max(0, this.reader.pendingBalance - amount);
+  this.reader.balance = Math.max(0, Number(this.reader.balance || 0) - amount);
+  this.reader.pendingBalance = Math.max(0, Number(this.reader.pendingBalance || 0) - amount);
   return { success: true, available: this.readerAvailableBalance - amount };
 };
 
