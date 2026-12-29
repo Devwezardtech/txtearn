@@ -94,6 +94,24 @@ function formatPostTime(dateString) {
   return years === 1 ? "Last year" : `${years}y ago`;
 }
 
+const VISITOR_ID_KEY = "txtearn_visitor_id";
+
+function getOrCreateVisitorId() {
+  if (typeof window === "undefined") return "";
+  try {
+    let id = window.localStorage.getItem(VISITOR_ID_KEY);
+    if (!id) {
+      id =
+        (globalThis.crypto?.randomUUID && globalThis.crypto.randomUUID()) ||
+        `v_${Date.now()}_${Math.random().toString(36).slice(2, 12)}`;
+      window.localStorage.setItem(VISITOR_ID_KEY, id);
+    }
+    return id;
+  } catch {
+    return "";
+  }
+}
+
 /**
  * PostCard
  * 1. User profile picture
@@ -115,6 +133,7 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
 
   // Per-post ad (belongs to this post/user). Realtime: show only when filled.
   const adRef = useRef(null);
+  const viewFiredKeyRef = useRef("");
   const [adFilled, setAdFilled] = useState(false);
   const adsPreview = typeof window !== "undefined" && localStorage.getItem("adsPreviewEnabled") === "true";
   const postOwnerId = post?.user?._id || post?.user;
@@ -203,8 +222,18 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
   }, [canFollow, user._id]);
 
   useEffect(() => {
-    if (!post?._id || !authUser?._id) return;
-    api.post("/views", { postId: post._id }).then((res) => {
+    if (!post?._id) return;
+    const fireKey = `${post._id}|${authUser?._id || "guest"}`;
+    if (viewFiredKeyRef.current === fireKey) return; // prevent double-fire (e.g. React StrictMode remount)
+    viewFiredKeyRef.current = fireKey;
+
+    const payload = { postId: post._id };
+    if (!authUser?._id) {
+      const visitorId = getOrCreateVisitorId();
+      if (!visitorId) return; // cannot identify guest reliably; do not send anonymous view
+      payload.visitorId = visitorId;
+    }
+    api.post("/views", payload).then((res) => {
       if (typeof res.data?.viewsCount === "number") setViews(res.data.viewsCount);
     }).catch(() => {});
   }, [post?._id, authUser?._id]);

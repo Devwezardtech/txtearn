@@ -2,28 +2,57 @@ import PostView from "../models/PostView.js";
 import Post from "../models/Post.js";
 import { getIO } from "../config/socket.js";
 
-// POST /api/views - Record a post view (unique per user per post)
+const normalizeVisitorId = (value) => {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  // Accept a reasonable persistent client-generated id (UUID-like or similar)
+  if (trimmed.length < 8 || trimmed.length > 128) return "";
+  if (!/^[a-zA-Z0-9._-]+$/.test(trimmed)) return "";
+  return trimmed;
+};
+
+// POST /api/views - Record a post view
+// - Logged-in users: deduped by user ID (existing behavior; refresh/revisit does not increment)
+// - Guest visitors: counted per view (refresh/revisit counts again) when the post is shown
 export const recordPostView = async (req, res, next) => {
   try {
     const { postId } = req.body;
     const userId = req.user?.id || null;
+    const visitorId = userId ? "" : normalizeVisitorId(req.body?.visitorId);
+
     if (!postId) {
       return res.status(400).json({ success: false, message: "postId is required." });
     }
 
-    const post = await Post.findById(postId).select("_id viewsCount isDeleted");
+    const post = await Post.findById(postId).select("_id user viewsCount isDeleted");
     if (!post || post.isDeleted) {
       return res.status(404).json({ success: false, message: "Post not found." });
     }
 
-    // Only count logged-in user views (unique by userId)
-    if (!userId) {
+    // No identifiable viewer (guest without a valid visitorId) -> do not count
+    if (!userId && !visitorId) {
       return res.json({ success: true, counted: false, viewsCount: post.viewsCount || 0 });
     }
 
     let counted = false;
     try {
-      await PostView.create({ post: postId, user: userId });
+      const viewDoc = {
+        post: postId,
+        postOwner: post.user || null,
+      };
+
+      if (userId) {
+        // Logged-in viewer: preserve existing user-ID based dedupe
+        viewDoc.user = userId;
+      } else {
+        // Guest viewer: count each view (including refresh/revisit/feed re-display)
+        viewDoc.visitorId = visitorId;
+        viewDoc.ip = (req.ip || "").toString().slice(0, 128);
+        viewDoc.userAgent = (req.get("user-agent") || "").toString().slice(0, 512);
+      }
+
+      await PostView.create(viewDoc);
+
       const updated = await Post.findByIdAndUpdate(
         postId,
         { $inc: { viewsCount: 1 } },
@@ -32,7 +61,7 @@ export const recordPostView = async (req, res, next) => {
       post.viewsCount = updated?.viewsCount ?? (post.viewsCount || 0) + 1;
       counted = true;
     } catch (err) {
-      // Duplicate view (same user already viewed this post) - do not increment
+      // Duplicate view (same viewer already viewed this post) - do not increment
       if (err?.code !== 11000) throw err;
       const fresh = await Post.findById(postId).select("viewsCount");
       post.viewsCount = fresh?.viewsCount ?? post.viewsCount ?? 0;
