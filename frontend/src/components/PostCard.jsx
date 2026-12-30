@@ -184,6 +184,8 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
   const [shareOpen, setShareOpen] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const [savingImage, setSavingImage] = useState(false);
+  const [shareAspect, setShareAspect] = useState("1:1");
+  const [shareSizeMenuOpen, setShareSizeMenuOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editContent, setEditContent] = useState(post.content || "");
@@ -407,10 +409,16 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
     if (savingImage) return;
     setSavingImage(true);
     try {
-      const W = 1080;
-      const H = 1080; // 1:1 for Instagram-friendly posting
+      const aspectPresets = {
+        "1:1": { w: 1080, h: 1080, minOuterY: 96 },
+        "3:4": { w: 1080, h: 1440, minOuterY: 140 },
+        "9:16": { w: 1080, h: 1920, minOuterY: 180 },
+      };
+      const preset = aspectPresets[shareAspect] || aspectPresets["1:1"];
+      const W = preset.w;
+      const H = preset.h; // default 1:1; supports 3:4 and 9:16
       const outerX = 16; // keep left/right margin tight
-      const minOuterY = 96; // extra space on top/bottom
+      const minOuterY = preset.minOuterY; // extra space on top/bottom (adjusted per aspect)
       const cardX = outerX;
       const cardW = W - outerX * 2;
       const innerX = cardX + 56;
@@ -894,7 +902,7 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
         {showShareAction && (
           <button
             type="button"
-            onClick={() => { setShareCopied(false); setShareOpen(true); }}
+            onClick={() => { setShareCopied(false); setShareSizeMenuOpen(false); setShareOpen(true); }}
             className="flex items-center gap-1.5 hover:text-txt-black transition"
             aria-label="Share post"
             title="Share"
@@ -1088,28 +1096,61 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
       {shareOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-0 sm:p-4"
-          onClick={() => setShareOpen(false)}
+          onClick={() => { setShareOpen(false); setShareSizeMenuOpen(false); }}
           role="dialog"
           aria-modal="true"
           aria-label="Share post"
         >
           <div
-            className="bg-white w-full sm:max-w-lg max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-xl border border-txt-light shadow-txt-lg"
-            onClick={(e) => e.stopPropagation()}
+            className="bg-white w-full sm:max-w-lg max-h-[92vh] overflow-visible rounded-t-2xl sm:rounded-xl border border-txt-light shadow-txt-lg flex flex-col"
+            onClick={(e) => { e.stopPropagation(); setShareSizeMenuOpen(false); }}
           >
             <div className="sticky top-0 bg-white border-b border-txt-light px-4 py-3 flex items-center justify-between z-10 rounded-t-2xl sm:rounded-t-xl">
               <h3 className="text-base font-semibold text-txt-black">Share post</h3>
-              <button
-                type="button"
-                onClick={() => setShareOpen(false)}
-                className="w-9 h-9 inline-flex items-center justify-center rounded-full hover:bg-txt-light text-txt-gray"
-                aria-label="Close share modal"
-              >
-                ×
-              </button>
+              <div className="flex items-center gap-1">
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); setShareSizeMenuOpen((v) => !v); }}
+                    className="w-9 h-9 inline-flex items-center justify-center rounded-full hover:bg-txt-light text-txt-gray"
+                    aria-label="Image size options"
+                    aria-haspopup="menu"
+                    aria-expanded={shareSizeMenuOpen}
+                    title={`Image size: ${shareAspect}`}
+                  >
+                    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <circle cx="5" cy="12" r="1.8" />
+                      <circle cx="12" cy="12" r="1.8" />
+                      <circle cx="19" cy="12" r="1.8" />
+                    </svg>
+                  </button>
+                  {shareSizeMenuOpen && (
+                    <div className="absolute right-0 mt-1 w-28 bg-white border border-txt-light rounded-lg shadow-txt z-20 py-1">
+                      {["1:1", "3:4", "9:16"].map((ratio) => (
+                        <button
+                          key={ratio}
+                          type="button"
+                          onClick={() => { setShareAspect(ratio); setShareSizeMenuOpen(false); }}
+                          className={`w-full text-left px-3 py-2 text-sm hover:bg-txt-light/60 ${shareAspect === ratio ? "text-txt-black font-semibold" : "text-txt-gray"}`}
+                        >
+                          {ratio}{shareAspect === ratio ? " ✓" : ""}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setShareOpen(false); setShareSizeMenuOpen(false); }}
+                  className="w-9 h-9 inline-flex items-center justify-center rounded-full hover:bg-txt-light text-txt-gray"
+                  aria-label="Close share modal"
+                >
+                  ×
+                </button>
+              </div>
             </div>
 
-            <div className="p-4 pb-24 sm:pb-4 space-y-4">
+            <div className="p-4 pb-24 sm:pb-4 space-y-4 overflow-y-auto">
               {/* Preview */}
               <div className="border border-txt-light rounded-xl p-4 bg-white">
                 <div className="flex items-start gap-3">
@@ -1134,8 +1175,6 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
                   </div>
                 </div>
               </div>
-
-
 
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={copyShareLink} className="btn-outline text-sm py-2">
