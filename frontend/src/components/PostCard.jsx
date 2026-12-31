@@ -486,7 +486,7 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
       ctx.fillText(name, ax + ar + 24, cardY + 72);
       ctx.fillStyle = "#64748B";
       ctx.font = "30px Arial, sans-serif";
-      ctx.fillText(`@${user.username || "user"}${time ? " · " + time : ""}`, ax + ar + 24, cardY + 116);
+      ctx.fillText(`@${user.username || "user"}`, ax + ar + 24, cardY + 116);
 
       // Content
       ctx.fillStyle = "#0F172A";
