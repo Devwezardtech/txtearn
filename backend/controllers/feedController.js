@@ -98,16 +98,58 @@ export const getHomeFeed = async (req, res, next) => {
       filter.content = { $regex: String(q), $options: "i" };
     }
 
-    const [postsRaw, total] = await Promise.all([
-      Post.find(filter)
+    // "Feed" (home) should feel mixed/random like social feeds.
+    // "Latest" stays chronological. Search results stay chronological for relevance.
+    const shouldRandomize = (type === "home" || type === "feed") && !q;
+
+    let posts = [];
+    let total = 0;
+
+    if (shouldRandomize) {
+      // Sample a larger recent pool, then shuffle for variety across users.
+      const poolLimit = Math.min(Math.max(limitNum * pageNum * 5, 100), 400);
+      const postsRaw = await Post.find(filter)
         .populate("user", "username displayName avatar isActive")
         .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limitNum)
-        .lean(),
-      Post.countDocuments(filter),
-    ]);
-    const posts = postsRaw.filter((p) => p.user && p.user.isActive !== false);
+        .limit(poolLimit)
+        .lean();
+
+      const active = postsRaw.filter((p) => p.user && p.user.isActive !== false);
+
+      // Light shuffle with recency bias: keep newer posts generally near top but mixed.
+      const buckets = [];
+      const bucketSize = 10;
+      for (let i = 0; i < active.length; i += bucketSize) {
+        const bucket = active.slice(i, i + bucketSize);
+        for (let j = bucket.length - 1; j > 0; j--) {
+          const k = Math.floor(Math.random() * (j + 1));
+          [bucket[j], bucket[k]] = [bucket[k], bucket[j]];
+        }
+        buckets.push(bucket);
+      }
+      // Also shuffle bucket order slightly (not fully) to avoid strict time blocks.
+      for (let i = 0; i < buckets.length - 1; i++) {
+        if (Math.random() < 0.35 && buckets[i + 1]) {
+          [buckets[i], buckets[i + 1]] = [buckets[i + 1], buckets[i]];
+        }
+      }
+      const mixed = buckets.flat();
+
+      total = mixed.length;
+      posts = mixed.slice(skip, skip + limitNum);
+    } else {
+      const [postsRaw, count] = await Promise.all([
+        Post.find(filter)
+          .populate("user", "username displayName avatar isActive")
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limitNum)
+          .lean(),
+        Post.countDocuments(filter),
+      ]);
+      posts = postsRaw.filter((p) => p.user && p.user.isActive !== false);
+      total = count;
+    }
 
     const enhancedPosts = await attachUserFlags(posts, user?.id);
 
