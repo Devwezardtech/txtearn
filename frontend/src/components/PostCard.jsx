@@ -191,6 +191,7 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
   const [shareOpen, setShareOpen] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const [savingImage, setSavingImage] = useState(false);
+  const [instagramBusy, setInstagramBusy] = useState(false);
   const [shareAspect, setShareAspect] = useState("1:1");
   const [shareSizeMenuOpen, setShareSizeMenuOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -416,121 +417,126 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
     copyShareLink();
   };
 
+  const buildShareCanvas = async (aspect) => {
+    const aspectPresets = {
+      "1:1": { w: 1080, h: 1080, minOuterY: 96 },
+      "3:4": { w: 1080, h: 1440, minOuterY: 140 },
+      "9:16": { w: 1080, h: 1920, minOuterY: 180 },
+    };
+    const preset = aspectPresets[aspect] || aspectPresets["1:1"];
+    const W = preset.w;
+    const H = preset.h; // default 1:1; supports 3:4 and 9:16
+    const outerX = 16; // keep left/right margin tight
+    const minOuterY = preset.minOuterY; // extra space on top/bottom (adjusted per aspect)
+    const cardX = outerX;
+    const cardW = W - outerX * 2;
+    const innerX = cardX + 56;
+    const contentW = cardW - 112;
+
+    // Measure content
+    const measureCanvas = document.createElement("canvas");
+    const mctx = measureCanvas.getContext("2d");
+    mctx.font = "58px Arial, sans-serif";
+    const rawLines = wrapText(mctx, localContent || "", contentW);
+    const maxLines = 24;
+    const lines = rawLines.slice(0, maxLines);
+    const lineH = 78;
+    const contentBlockH = Math.max(lineH, lines.length * lineH);
+
+    const topBlock = 210;
+    const bottomBlock = 110;
+    const cardH = topBlock + contentBlockH + bottomBlock;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#F8FAFC";
+    ctx.fillRect(0, 0, W, H);
+
+    // Center the card vertically to create balanced top/bottom space
+    const cardY = Math.max(minOuterY, Math.round((H - cardH) / 2));
+    ctx.fillStyle = "#FFFFFF";
+    roundRect(ctx, cardX, cardY, cardW, cardH, 28);
+    ctx.fill();
+    ctx.strokeStyle = "#E2E8F0";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Avatar
+    const ax = innerX + 8, ay = cardY + 86, ar = 52;
+    ctx.fillStyle = "#E2E8F0";
+    ctx.beginPath(); ctx.arc(ax, ay, ar, 0, Math.PI * 2); ctx.fill();
+    let avatarDrawn = false;
+    if (user.avatar) {
+      try {
+        const img = await loadImage(user.avatar);
+        ctx.save();
+        ctx.beginPath(); ctx.arc(ax, ay, ar, 0, Math.PI * 2); ctx.clip();
+        ctx.drawImage(img, ax - ar, ay - ar, ar * 2, ar * 2);
+        ctx.restore();
+        avatarDrawn = true;
+      } catch {}
+    }
+    if (!avatarDrawn) {
+      ctx.fillStyle = "#0F172A";
+      ctx.font = "bold 42px Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText((user.displayName || user.username || "U").charAt(0).toUpperCase(), ax, ay);
+      ctx.textAlign = "start";
+      ctx.textBaseline = "alphabetic";
+    }
+
+    // Name / meta
+    const name = user.displayName || user.username || "User";
+    ctx.fillStyle = "#0F172A";
+    ctx.font = "42px Arial, sans-serif";
+    ctx.fillText(name, ax + ar + 24, cardY + 72);
+    ctx.fillStyle = "#64748B";
+    ctx.font = "30px Arial, sans-serif";
+    ctx.fillText(`@${user.username || "user"}`, ax + ar + 24, cardY + 116);
+
+    // Content
+    ctx.fillStyle = "#0F172A";
+    ctx.font = "58px Arial, sans-serif";
+    let y = cardY + topBlock;
+    for (const line of lines) {
+      ctx.fillText(line, innerX, y);
+      y += lineH;
+    }
+    if (rawLines.length > maxLines) {
+      ctx.fillStyle = "#64748B";
+      ctx.fillText("...", innerX, y);
+    }
+
+    // Stats + watermark (fake viral numbers for share image only)
+    const rand = (min, max) => Math.floor(min + Math.random() * (max - min + 1));
+    const fmt = (n) => {
+      if (n >= 1000000) { const v = n / 1000000; return (v >= 10 ? v.toFixed(0) : v.toFixed(1).replace(/\.0$/, "")) + "M"; }
+      const v = n / 1000; return (v >= 100 ? v.toFixed(0) : v.toFixed(1).replace(/\.0$/, "")) + "k";
+    };
+    const fakeLikes = fmt(rand(101000, 1000000));
+    const fakeComments = fmt(rand(51000, 993000));
+    const fakeReposts = fmt(rand(9500, 989000));
+    const fakeViews = fmt(rand(1100000, 5900000));
+    const statsY = cardY + cardH - 72;
+    ctx.fillStyle = "#64748B";
+    ctx.font = "32px Arial, sans-serif";
+    ctx.fillText(`♡  ${fakeLikes}    💬  ${fakeComments}    ↻  ${fakeReposts}    ${fakeViews} views`, innerX, statsY);
+
+    ctx.fillStyle = "#94A3B8";
+    ctx.font = "28px Arial, sans-serif";
+    ctx.fillText("- txtearn", innerX, cardY + cardH - 32);
+
+    return canvas;
+  };
+
   const saveAsPicture = async () => {
     if (savingImage) return;
     setSavingImage(true);
     try {
-      const aspectPresets = {
-        "1:1": { w: 1080, h: 1080, minOuterY: 96 },
-        "3:4": { w: 1080, h: 1440, minOuterY: 140 },
-        "9:16": { w: 1080, h: 1920, minOuterY: 180 },
-      };
-      const preset = aspectPresets[shareAspect] || aspectPresets["1:1"];
-      const W = preset.w;
-      const H = preset.h; // default 1:1; supports 3:4 and 9:16
-      const outerX = 16; // keep left/right margin tight
-      const minOuterY = preset.minOuterY; // extra space on top/bottom (adjusted per aspect)
-      const cardX = outerX;
-      const cardW = W - outerX * 2;
-      const innerX = cardX + 56;
-      const contentW = cardW - 112;
-
-      // Measure content
-      const measureCanvas = document.createElement("canvas");
-      const mctx = measureCanvas.getContext("2d");
-      mctx.font = "58px Arial, sans-serif";
-      const rawLines = wrapText(mctx, localContent || "", contentW);
-      const maxLines = 24;
-      const lines = rawLines.slice(0, maxLines);
-      const lineH = 78;
-      const contentBlockH = Math.max(lineH, lines.length * lineH);
-
-      const topBlock = 210;
-      const bottomBlock = 110;
-      const cardH = topBlock + contentBlockH + bottomBlock;
-
-      const canvas = document.createElement("canvas");
-      canvas.width = W; canvas.height = H;
-      const ctx = canvas.getContext("2d");
-
-      ctx.fillStyle = "#F8FAFC";
-      ctx.fillRect(0, 0, W, H);
-
-      // Center the card vertically to create balanced top/bottom space
-      const cardY = Math.max(minOuterY, Math.round((H - cardH) / 2));
-      ctx.fillStyle = "#FFFFFF";
-      roundRect(ctx, cardX, cardY, cardW, cardH, 28);
-      ctx.fill();
-      ctx.strokeStyle = "#E2E8F0";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      // Avatar
-      const ax = innerX + 8, ay = cardY + 86, ar = 52;
-      ctx.fillStyle = "#E2E8F0";
-      ctx.beginPath(); ctx.arc(ax, ay, ar, 0, Math.PI * 2); ctx.fill();
-      let avatarDrawn = false;
-      if (user.avatar) {
-        try {
-          const img = await loadImage(user.avatar);
-          ctx.save();
-          ctx.beginPath(); ctx.arc(ax, ay, ar, 0, Math.PI * 2); ctx.clip();
-          ctx.drawImage(img, ax - ar, ay - ar, ar * 2, ar * 2);
-          ctx.restore();
-          avatarDrawn = true;
-        } catch {}
-      }
-      if (!avatarDrawn) {
-        ctx.fillStyle = "#0F172A";
-        ctx.font = "bold 42px Arial, sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText((user.displayName || user.username || "U").charAt(0).toUpperCase(), ax, ay);
-        ctx.textAlign = "start";
-        ctx.textBaseline = "alphabetic";
-      }
-
-      // Name / meta
-      const name = user.displayName || user.username || "User";
-      ctx.fillStyle = "#0F172A";
-      ctx.font = "42px Arial, sans-serif";
-      ctx.fillText(name, ax + ar + 24, cardY + 72);
-      ctx.fillStyle = "#64748B";
-      ctx.font = "30px Arial, sans-serif";
-      ctx.fillText(`@${user.username || "user"}`, ax + ar + 24, cardY + 116);
-
-      // Content
-      ctx.fillStyle = "#0F172A";
-      ctx.font = "58px Arial, sans-serif";
-      let y = cardY + topBlock;
-      for (const line of lines) {
-        ctx.fillText(line, innerX, y);
-        y += lineH;
-      }
-      if (rawLines.length > maxLines) {
-        ctx.fillStyle = "#64748B";
-        ctx.fillText("...", innerX, y);
-      }
-
-      // Stats + watermark (fake viral numbers for share image only)
-      const rand = (min, max) => Math.floor(min + Math.random() * (max - min + 1));
-      const fmt = (n) => {
-        if (n >= 1000000) { const v = n / 1000000; return (v >= 10 ? v.toFixed(0) : v.toFixed(1).replace(/\.0$/, "")) + "M"; }
-        const v = n / 1000; return (v >= 100 ? v.toFixed(0) : v.toFixed(1).replace(/\.0$/, "")) + "k";
-      };
-      const fakeLikes = fmt(rand(101000, 1000000));
-      const fakeComments = fmt(rand(51000, 993000));
-      const fakeReposts = fmt(rand(9500, 989000));
-      const fakeViews = fmt(rand(1100000, 5900000));
-      const statsY = cardY + cardH - 72;
-      ctx.fillStyle = "#64748B";
-      ctx.font = "32px Arial, sans-serif";
-      ctx.fillText(`♡  ${fakeLikes}    💬  ${fakeComments}    ↻  ${fakeReposts}    ${fakeViews} views`, innerX, statsY);
-
-      ctx.fillStyle = "#94A3B8";
-      ctx.font = "28px Arial, sans-serif";
-      ctx.fillText("- txtearn", innerX, cardY + cardH - 32);
-
+      const canvas = await buildShareCanvas(shareAspect);
       const a = document.createElement("a");
       a.download = `txtearn-post-${post._id || "share"}.png`;
       a.href = canvas.toDataURL("image/png");
@@ -539,6 +545,46 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
       setActionError("Could not save image.");
     } finally {
       setSavingImage(false);
+    }
+  };
+
+  const shareToInstagram = async () => {
+    if (instagramBusy) return;
+    setInstagramBusy(true);
+    setActionError("");
+    try {
+      // Prepare the same image design in 9:16 (Reels-friendly aspect).
+      const canvas = await buildShareCanvas("9:16");
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      if (!blob) throw new Error("Image generation failed");
+
+      const file = new File([blob], `txtearn-post-${post._id || "share"}-reel.png`, { type: "image/png" });
+
+      // Best available web flow: native share sheet with image (mobile can hand off to Instagram).
+      if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+        await navigator.share({
+          files: [file],
+          title: "TxtEarn post",
+          text: (post.content || "").slice(0, 120),
+        });
+        return;
+      }
+
+      // Fallback: download the 9:16 image, then open Instagram so the user can upload it manually.
+      const a = document.createElement("a");
+      a.download = file.name;
+      a.href = URL.createObjectURL(blob);
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+
+      window.open("https://www.instagram.com/", "_blank", "noopener,noreferrer");
+      setActionError("9:16 image downloaded. Instagram web does not support direct Reel upload from websites; open Instagram and upload the downloaded image.");
+    } catch (e) {
+      if (e?.name !== "AbortError") {
+        setActionError("Could not prepare Instagram share. You can use Save as picture (9:16) and upload manually.");
+      }
+    } finally {
+      setInstagramBusy(false);
     }
   };
 
@@ -1191,8 +1237,8 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={copyShareLink} className="btn-outline text-sm py-2">
-                  {shareCopied ? "Copied!" : "Copy link"}
+                <button type="button" onClick={shareToInstagram} disabled={instagramBusy} className="btn-outline text-sm py-2 disabled:opacity-60">
+                  {instagramBusy ? "Preparing..." : "Instagram"}
                 </button>
                 <button type="button" onClick={saveAsPicture} disabled={savingImage} className="btn-outline text-sm py-2 disabled:opacity-60">
                   {savingImage ? "Saving..." : "Save as picture"}
