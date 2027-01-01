@@ -181,14 +181,7 @@ const App = () => {
           </Protected>
         }
       />
-      <Route
-        path="/post/:id"
-        element={
-          <Protected>
-            <PostDetail />
-          </Protected>
-        }
-      />
+      <Route path="/post/:id" element={<PostDetail />} />
       <Route
         path="/messages"
         element={
@@ -205,14 +198,7 @@ const App = () => {
           </Protected>
         }
       />
-      <Route
-        path="/profile/:id?"
-        element={
-          <Protected>
-            <Profile />
-          </Protected>
-        }
-      />
+      <Route path="/profile/:id?" element={<Profile />} />
       <Route
         path="/earnings"
         element={
@@ -282,6 +268,17 @@ const App = () => {
         <SuspensionBanner />
         <main className="flex-1 overflow-y-auto pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
           {routes}
+          <footer className="px-4 py-4 border-t border-txt-light bg-white">
+            <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-txt-gray">
+              <Link to="/about" className="hover:text-txt-black hover:underline">About</Link>
+              <Link to="/privacy-policy" className="hover:text-txt-black hover:underline">Privacy Policy</Link>
+              <Link to="/terms" className="hover:text-txt-black hover:underline">Terms</Link>
+              <Link to="/community-guidelines" className="hover:text-txt-black hover:underline">Guidelines</Link>
+              <Link to="/cookie-policy" className="hover:text-txt-black hover:underline">Cookies</Link>
+              <Link to="/contact" className="hover:text-txt-black hover:underline">Contact</Link>
+            </div>
+            <p className="mt-2 text-center text-[11px] text-txt-gray">© 2027 TxtEarn</p>
+          </footer>
         </main>
         <BottomNav />
       </div>

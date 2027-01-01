@@ -92,6 +92,13 @@ const Login = () => {
             Don&apos;t have an account?{" "}
             <Link to="/register" className="txt-link font-medium">Sign up</Link>
           </p>
+
+          <div className="mt-4 pt-3 border-t border-txt-light flex flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-txt-gray">
+            <Link to="/about" className="hover:text-txt-black hover:underline">About</Link>
+            <Link to="/privacy-policy" className="hover:text-txt-black hover:underline">Privacy</Link>
+            <Link to="/terms" className="hover:text-txt-black hover:underline">Terms</Link>
+            <Link to="/contact" className="hover:text-txt-black hover:underline">Contact</Link>
+          </div>
         </div>
       </div>
     </div>

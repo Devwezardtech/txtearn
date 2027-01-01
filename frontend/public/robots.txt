@@ -1,0 +1,15 @@
+﻿User-agent: *
+Allow: /
+
+# Private/authenticated areas (not for indexing)
+Disallow: /admin
+Disallow: /messages
+Disallow: /notifications
+Disallow: /settings
+Disallow: /edit-profile
+Disallow: /bookmarks
+Disallow: /earnings
+Disallow: /rewards
+Disallow: /boost
+
+Sitemap: https://txtearn.vercel.app/sitemap.xml

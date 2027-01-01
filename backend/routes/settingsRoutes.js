@@ -11,8 +11,8 @@ router.get("/", async (req, res, next) => {
     return res.json({
       success: true,
       settings: {
-        siteWebsite: cfg.siteWebsite || "https://txtearn.com",
-        siteContactEmail: cfg.siteContactEmail || "textearn@gmail.com",
+        siteWebsite: cfg.siteWebsite || "https://txtearn.vercel.app",
+        siteContactEmail: cfg.siteContactEmail || "support@txtearn.app",
       },
     });
   } catch (err) {

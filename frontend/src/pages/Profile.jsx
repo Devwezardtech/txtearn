@@ -31,7 +31,13 @@ const Profile = () => {
   const [followBusyById, setFollowBusyById] = useState({});
 
   useEffect(() => {
+    // /profile (own profile) requires login; /profile/:id is public
+    if (!id && !authUser) {
+      navigate("/login", { replace: true });
+      return;
+    }
     const load = async () => {
+      setLoading(true);
       try {
         const targetId = id || "me";
         const uRes = await api.get(`/users/${targetId}`);
@@ -52,7 +58,7 @@ const Profile = () => {
           setReposts([]);
         }
         // saved posts (own profile only)
-        const own = !id || id === "me" || (authUser && profileUser && String(authUser._id) === String(profileUser._id));
+        const own = (!id && !!authUser) || (id === "me" && !!authUser) || (authUser && profileUser && String(authUser._id) === String(profileUser._id));
         if (own) {
           try {
             const bRes = await api.get("/bookmarks/me");
@@ -65,12 +71,16 @@ const Profile = () => {
         }
       } catch (err) {
         console.error(err);
+        setUser(null);
+        setPosts([]);
+        setReposts([]);
+        setSavedPosts([]);
       } finally {
         setLoading(false);
       }
     };
     load();
-  }, [id, authUser?._id]);
+  }, [id, authUser?._id, navigate]);
 
   const isOwnProfile = !id || id === "me" || (authUser && user && String(authUser._id) === String(user._id));
 

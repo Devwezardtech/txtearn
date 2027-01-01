@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import api from "../services/api";
 
 const DEFAULT_CONTACT_EMAIL = "support@txtearn.app";
-const DEFAULT_WEBSITE = "https://txt-earn.vercel.app";
+const DEFAULT_WEBSITE = "https://txtearn.vercel.app";
 
 const PageShell = ({ title, subtitle, children }) => (
   <div className="min-h-screen bg-txt-bg py-10 px-4">
@@ -91,7 +91,7 @@ export const AboutPage = () => (
 );
 
 export const PrivacyPolicyPage = () => (
-  <PageShell title="Privacy Policy" subtitle="Effective Date: Dec 27, 2026">
+  <PageShell title="Privacy Policy" subtitle="Effective Date: January 1, 2027">
     <P>TxtEarn ("we," "our," or "us") respects your privacy. This Privacy Policy explains how we collect, use, store, disclose, and protect personal information when you access or use our website and services.</P>
     <P>This policy applies to information collected through the TxtEarn website, accounts, and platform features.</P>
 
@@ -230,7 +230,7 @@ export const PrivacyPolicyPage = () => (
 );
 
 export const TermsPage = () => (
-  <PageShell title="Terms and Conditions" subtitle="Effective Date: Jan 01, 2027">
+  <PageShell title="Terms and Conditions" subtitle="Effective Date: January 1, 2027">
     <P>Welcome to TxtEarn. These Terms and Conditions govern your access to and use of the TxtEarn website, accounts, and services.</P>
     <P>By creating an account or using TxtEarn, you agree to these Terms and Conditions. If you do not agree, please discontinue using the platform.</P>
 
@@ -363,7 +363,7 @@ export const TermsPage = () => (
 );
 
 export const CommunityGuidelinesPage = () => (
-  <PageShell title="Community Guidelines" subtitle="Effective Date: Jan 01, 2027">
+  <PageShell title="Community Guidelines" subtitle="Effective Date: January 1, 2027">
     <P>TxtEarn aims to provide a safe, respectful, and welcoming environment where everyone can share ideas, connect, and participate in a growing online community.</P>
     <P>Every user plays an important role in maintaining a healthy and trustworthy platform. By using TxtEarn, you agree to follow these Community Guidelines.</P>
 
@@ -520,7 +520,7 @@ export const ContactPage = () => (
 );
 
 export const CookiePolicyPage = () => (
-  <PageShell title="Cookie Policy" subtitle="Effective Date: Jan 01, 2027">
+  <PageShell title="Cookie Policy" subtitle="Effective Date: January 1, 2027">
     <P>This Cookie Policy explains how TxtEarn uses cookies and similar technologies when you visit or use our website.</P>
 
     <SectionTitle>1. What Are Cookies?</SectionTitle>

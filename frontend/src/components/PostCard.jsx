@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { useSocket, usePresence } from "../context/SocketContext";
@@ -165,6 +165,13 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
     return () => observer.disconnect();
   }, [post?._id]);
 
+  const navigate = useNavigate();
+  const requireAuth = () => {
+    if (authUser?._id) return true;
+    navigate("/login");
+    return false;
+  };
+
   const [likeBusy, setLikeBusy] = useState(false);
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [repostBusy, setRepostBusy] = useState(false);
@@ -252,6 +259,7 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
   }, [socket, post?._id]);
 
   const toggleLike = async () => {
+    if (!requireAuth()) return;
     if (likeBusy) return;
     setLikeBusy(true);
     setActionError("");
@@ -270,6 +278,7 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
   };
 
   const toggleBookmark = async () => {
+    if (!requireAuth()) return;
     if (bookmarkBusy) return;
     setBookmarkBusy(true);
     setActionError("");
@@ -286,6 +295,7 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
   };
 
   const toggleFollow = async () => {
+    if (!requireAuth()) return;
     if (followBusy || !canFollow) return;
     setFollowBusy(true);
     setActionError("");
@@ -307,6 +317,7 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
   };
 
   const handleRepost = async () => {
+    if (!requireAuth()) return;
     if (repostBusy || reposted) return;
     setRepostBusy(true);
     setActionError("");
@@ -662,6 +673,7 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
 
   const submitComment = async (e) => {
     e.preventDefault();
+    if (!requireAuth()) return;
     const text = commentText.trim();
     if (!text || commentBusy) return;
     setCommentBusy(true);
@@ -700,6 +712,7 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
   };
 
   const toggleCommentLike = async (commentId) => {
+    if (!requireAuth()) return;
     if (!commentId) return;
     try {
       const res = await api.post("/likes", { commentId });
@@ -826,9 +839,10 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
         data-ad-owner="post-user"
         style={(adFilled || (adsPreview && !adFilled)) ? undefined : { maxHeight: 0, padding: 0, margin: 0, border: 0, overflow: "hidden" }}
       >
+        <div className="text-[11px] uppercase tracking-wide text-txt-gray mb-1">Sponsored</div>
         {adsPreview && !adFilled && (
           <div className="mb-2 border border-dashed border-txt-light rounded-md bg-txt-light/40 px-3 py-4 text-xs text-txt-gray">
-            Temporary ads preview - real AdSense will appear here when served.
+            Ad preview placeholder (real AdSense will appear here when an ad is served).
           </div>
         )}
         <div style={adFilled ? undefined : { maxHeight: 0, overflow: "hidden" }}>

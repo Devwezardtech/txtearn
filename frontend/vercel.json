@@ -4,6 +4,6 @@
     { "source": "/api/(.*)", "destination": "https://txtearn.onrender.com/api/$1" },
     { "source": "/socket.io", "destination": "https://txtearn.onrender.com/socket.io" },
     { "source": "/socket.io/(.*)", "destination": "https://txtearn.onrender.com/socket.io/$1" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/((?!ads\\.txt|robots\\.txt|sitemap\\.xml|favicon\\.ico|.*\\..*).*)", "destination": "/index.html" }
   ]
 }

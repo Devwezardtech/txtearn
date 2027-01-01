@@ -12,8 +12,8 @@ const platformConfigSchema = new mongoose.Schema(
     payoutIntervalDays: { type: Number, default: 7 }, // 7 weekly, 15, 30
     boostStartingDailyBudget: { type: Number, default: 0.29 },
     maxBoostedPostsPerDay: { type: Number, default: 5 },
-    siteWebsite: { type: String, default: "https://txtearn.com" },
-    siteContactEmail: { type: String, default: "textearn@gmail.com" },
+    siteWebsite: { type: String, default: "https://txtearn.vercel.app" },
+    siteContactEmail: { type: String, default: "support@txtearn.app" },
     // Admin-editable platform settings (DB-backed; defaults match legacy behavior)
     freePostsPerWindow: { type: Number, default: 5 },
     postCharacterLimit: { type: Number, default: 50 },

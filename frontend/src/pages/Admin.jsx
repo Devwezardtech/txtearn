@@ -832,7 +832,7 @@ const AdminDashboard = () => {
               className="txt-input"
               value={adConfig.siteWebsite || ""}
               onChange={(e) => setAdConfig((prev) => ({ ...prev, siteWebsite: e.target.value }))}
-              placeholder="https://txtearn.com"
+              placeholder="https://txtearn.vercel.app"
             />
           </div>
           <div>
@@ -842,7 +842,7 @@ const AdminDashboard = () => {
               className="txt-input"
               value={adConfig.siteContactEmail || ""}
               onChange={(e) => setAdConfig((prev) => ({ ...prev, siteContactEmail: e.target.value }))}
-              placeholder="textearn@gmail.com"
+              placeholder="support@txtearn.app"
             />
           </div>
         </div>

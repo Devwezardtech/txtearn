@@ -9,8 +9,8 @@ export const getAdsConfig = async (req, res) => {
       success: true,
       config: {
         adsPreviewEnabled: !!cfg.adsPreviewEnabled,
-        siteWebsite: cfg.siteWebsite || "https://txtearn.com",
-        siteContactEmail: cfg.siteContactEmail || "textearn@gmail.com",
+        siteWebsite: cfg.siteWebsite || "https://txtearn.vercel.app",
+        siteContactEmail: cfg.siteContactEmail || "support@txtearn.app",
       },
     });
   } catch (err) {
@@ -18,8 +18,8 @@ export const getAdsConfig = async (req, res) => {
       success: true,
       config: {
         adsPreviewEnabled: false,
-        siteWebsite: "https://txtearn.com",
-        siteContactEmail: "textearn@gmail.com",
+        siteWebsite: "https://txtearn.vercel.app",
+        siteContactEmail: "support@txtearn.app",
       },
     });
   }

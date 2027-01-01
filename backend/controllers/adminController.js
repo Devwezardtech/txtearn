@@ -582,8 +582,8 @@ const buildConfigResponse = (cfg) => ({
   adsPreviewEnabled: !!cfg.adsPreviewEnabled,
   boostStartingDailyBudget: cfg.boostStartingDailyBudget ?? ADMIN_CONFIG.boostStartingDailyBudget,
   maxBoostedPostsPerDay: cfg.maxBoostedPostsPerDay ?? ADMIN_CONFIG.maxBoostedPostsPerDay,
-  siteWebsite: cfg.siteWebsite || "https://txtearn.com",
-  siteContactEmail: cfg.siteContactEmail || "textearn@gmail.com",
+  siteWebsite: cfg.siteWebsite || "https://txtearn.vercel.app",
+  siteContactEmail: cfg.siteContactEmail || "support@txtearn.app",
   // DB-backed values (admin configurable, applied to all users)
   freePostsPerWindow: cfg.freePostsPerWindow ?? ADMIN_CONFIG.freePostsPerWindow,
   postCharacterLimit: cfg.postCharacterLimit ?? ADMIN_CONFIG.postCharacterLimit,

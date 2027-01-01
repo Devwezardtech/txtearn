@@ -33,8 +33,11 @@ const postViewSchema = new mongoose.Schema(
 
 // One view per logged-in user per post (prevents refresh/revisit inflation for logged-in users)
 postViewSchema.index({ post: 1, user: 1 }, { unique: true, partialFilterExpression: { user: { $exists: true } } });
-// Guest/visitor views are intentionally not uniquely deduped (each refresh/revisit can count)
-postViewSchema.index({ post: 1, visitorId: 1 });
+// One view per guest visitor per post (prevents refresh/revisit inflation / invalid traffic signals)
+postViewSchema.index(
+  { post: 1, visitorId: 1 },
+  { unique: true, partialFilterExpression: { visitorId: { $type: "string" } } }
+);
 postViewSchema.index({ post: 1, createdAt: -1 });
 
 export default mongoose.model("PostView", postViewSchema);

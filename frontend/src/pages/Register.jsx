@@ -203,6 +203,13 @@ const Register = () => {
             <p className="text-center text-[11px] sm:text-xs text-txt-gray">
               Already have an account? <Link to="/login" className="txt-link font-medium">Log in</Link>
             </p>
+
+            <div className="pt-2 border-t border-txt-light flex flex-wrap justify-center gap-x-3 gap-y-1 text-[10px] sm:text-[11px] text-txt-gray">
+              <Link to="/about" className="hover:text-txt-black hover:underline">About</Link>
+              <Link to="/privacy-policy" className="hover:text-txt-black hover:underline">Privacy</Link>
+              <Link to="/terms" className="hover:text-txt-black hover:underline">Terms</Link>
+              <Link to="/contact" className="hover:text-txt-black hover:underline">Contact</Link>
+            </div>
           </form>
         </div>
       </div>

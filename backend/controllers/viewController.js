@@ -42,10 +42,11 @@ export const recordPostView = async (req, res, next) => {
       };
 
       if (userId) {
-        // Logged-in viewer: preserve existing user-ID based dedupe
+        // Logged-in viewer: dedupe by user ID (one counted view per user/post)
         viewDoc.user = userId;
       } else {
-        // Guest viewer: count each view (including refresh/revisit/feed re-display)
+        // Guest viewer: dedupe by visitorId (one counted view per visitor/post).
+        // Do not count refresh/revisit/feed re-display to avoid inflated/invalid traffic.
         viewDoc.visitorId = visitorId;
         viewDoc.ip = (req.ip || "").toString().slice(0, 128);
         viewDoc.userAgent = (req.get("user-agent") || "").toString().slice(0, 512);
