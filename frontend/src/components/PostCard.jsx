@@ -563,24 +563,31 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
       const file = new File([blob], `txtearn-post-${post._id || "share"}-reel.png`, { type: "image/png" });
 
       // Best available web flow: native share sheet with image (mobile can hand off to Instagram).
-      if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-        await navigator.share({
-          files: [file],
-          title: "TxtEarn post",
-          text: (post.content || "").slice(0, 120),
-        });
-        return;
+      let shared = false;
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+          await navigator.share({
+            files: [file],
+            title: "TxtEarn post",
+            text: (post.content || "").slice(0, 120),
+          });
+          shared = true;
+        }
+      } catch (shareErr) {
+        if (shareErr?.name === "AbortError") return;
+        // fall through to download fallback
       }
+      if (shared) return;
 
-      // Fallback: download the 9:16 image, then open Instagram so the user can upload it manually.
+      // Fallback: download the 9:16 image, then open Instagram Reels create page.
       const a = document.createElement("a");
       a.download = file.name;
       a.href = URL.createObjectURL(blob);
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 
-      window.open("https://www.instagram.com/", "_blank", "noopener,noreferrer");
-      setActionError("9:16 image downloaded. Instagram web does not support direct Reel upload from websites; open Instagram and upload the downloaded image.");
+      window.open("https://www.instagram.com/reels/create/", "_blank", "noopener,noreferrer");
+      setActionError("9:16 image downloaded. Instagram web does not support direct Reel upload/pre-fill from websites; upload the downloaded image in Instagram.");
     } catch (e) {
       if (e?.name !== "AbortError") {
         setActionError("Could not prepare Instagram share. You can use Save as picture (9:16) and upload manually.");
