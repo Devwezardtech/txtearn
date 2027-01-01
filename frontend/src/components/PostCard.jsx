@@ -417,7 +417,7 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
     copyShareLink();
   };
 
-  const buildShareCanvas = async (aspect) => {
+  const buildShareCanvas = async (aspect, options = {}) => {
     const aspectPresets = {
       "1:1": { w: 1080, h: 1080, minOuterY: 96 },
       "3:4": { w: 1080, h: 1440, minOuterY: 140 },
@@ -426,7 +426,8 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
     const preset = aspectPresets[aspect] || aspectPresets["1:1"];
     const W = preset.w;
     const H = preset.h; // default 1:1; supports 3:4 and 9:16
-    const outerX = 16; // keep left/right margin tight
+    const safeX = Math.max(0, Number(options.safeX || 0)); // extra left/right safe area (used for Instagram)
+    const outerX = 16 + safeX; // keep left/right margin tight (+ optional safe area)
     const minOuterY = preset.minOuterY; // extra space on top/bottom (adjusted per aspect)
     const cardX = outerX;
     const cardW = W - outerX * 2;
@@ -554,7 +555,8 @@ const PostCard = ({ post, showBoostAction = false, showShareAction = false }) =>
     setActionError("");
     try {
       // Prepare the same image design in 9:16 (Reels-friendly aspect).
-      const canvas = await buildShareCanvas("9:16");
+      // Add extra left/right safe space for Instagram Reels cropping/zoom.
+      const canvas = await buildShareCanvas("9:16", { safeX: 84 });
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
       if (!blob) throw new Error("Image generation failed");
 
